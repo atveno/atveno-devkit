@@ -1,0 +1,19 @@
+.DS_Store
+
+# Dependencies. In containers node_modules is a named volume; Docker leaves an
+# empty mount point here.
+node_modules/
+
+# Build and test output.
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Foundry HOME of the containers (solc download).
+.cache/
+
+# Local environment files stay private. Only placeholder templates are
+# committed.
+.env*
+!.env.example

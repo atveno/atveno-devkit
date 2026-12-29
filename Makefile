@@ -1,0 +1,156 @@
+# Every Node and Foundry command runs in a pinned container: the host needs only
+# Docker, git and make. The repository is bind-mounted at /repo; node_modules
+# and the npm cache live in named volumes so installs do not touch the host. So
+# does Hardhat's compiler cache: solc's WebAssembly build is a CommonJS file and
+# does not load from inside this ES module repository.
+
+NODE_VERSION := 24.21.0
+NODE_IMAGE := node:$(NODE_VERSION)-bookworm-slim
+
+PREFIX := atveno-devkit
+NODE_MODULES_VOLUME := $(PREFIX)-node-modules
+NPM_CACHE_VOLUME := $(PREFIX)-npm-cache
+HARDHAT_CACHE_VOLUME := $(PREFIX)-hardhat-cache
+
+# Foundry v1.11.0, pinned by the digest of its image index. It runs as amd64
+# because solc 0.8.24 has no official linux-arm64 build.
+FOUNDRY_IMAGE := ghcr.io/foundry-rs/foundry:v1.11.0@sha256:73cea6c040a2389ba81024b192450226be495638e390d3aa1a943c69b4d94610
+FOUNDRY_PLATFORM := linux/amd64
+
+# Local chain: `make chain` publishes it on the host's loopback only. The one
+# that `make test-chain` starts has its own name and publishes no port, so both
+# can run at the same time.
+CHAIN_PORT := 18546
+CHAIN_CONTAINER := $(PREFIX)-chain
+TEST_CHAIN_CONTAINER := $(PREFIX)-test-anvil
+TEST_EXPLORER_CONTAINER := $(PREFIX)-test-explorer
+# First development key that anvil publishes. Worthless outside a local chain.
+ANVIL_DEV_KEY := 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+
+# Arguments for `make npm`, for example: make npm ARGS="ls viem"
+ARGS ?=
+
+# $(call node_run,<extra docker run flags>) runs one command in the Node image.
+# The container is named after the make target and removed when it exits;
+# --init forwards Ctrl-C so an interrupted run does not leave it behind.
+node_run = docker run --rm --init --name $(PREFIX)-$@ \
+	-v "$(CURDIR)":/repo \
+	-v $(NODE_MODULES_VOLUME):/repo/node_modules \
+	-v $(NPM_CACHE_VOLUME):/root/.npm \
+	-v $(HARDHAT_CACHE_VOLUME):/root/.cache/hardhat-nodejs \
+	-w /repo -e CI=true $(1) $(NODE_IMAGE)
+
+# $(call foundry_run,<project directory>,<extra docker run flags>) runs one
+# command, given as a single string, in the Foundry image as the calling user.
+# HOME is in .cache/ so that the solc download survives between runs.
+foundry_run = docker run --rm --init --name $(PREFIX)-$@ \
+	--platform $(FOUNDRY_PLATFORM) --user "$$(id -u):$$(id -g)" \
+	-v "$(CURDIR)":/repo -w /repo/$(1) -e HOME=/repo/.cache/home \
+	$(2) $(FOUNDRY_IMAGE)
+
+# $(call start_chain,<container name>,<extra docker run flags>) starts anvil in
+# the background and waits until it answers.
+start_chain = docker run -d --rm --init --name $(1) \
+	--platform $(FOUNDRY_PLATFORM) $(2) \
+	-v "$(CURDIR)/tools/local-chain":/chain:ro $(FOUNDRY_IMAGE) \
+	"exec anvil --host 0.0.0.0 --hardfork london --init /chain/genesis.json" >/dev/null; \
+	for i in $$(seq 1 60); do \
+		if docker exec $(1) cast chain-id >/dev/null 2>&1; then break; fi; \
+		if [ $$i = 60 ]; then docker logs $(1); docker stop $(1); exit 1; fi; \
+		sleep 0.5; \
+	done
+
+# Targets share the node_modules volume, so never run them in parallel.
+.NOTPARALLEL:
+
+.DEFAULT_GOAL := help
+
+.PHONY: help install lock deps lint format typecheck test test-live foundry-check foundry-fmt hardhat-build hardhat-check chain chain-stop test-chain check npm shell clean
+
+help: ## List the targets.
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | \
+		awk 'BEGIN { FS = ":.*## " } { printf "  %-14s %s\n", $$1, $$2 }'
+
+install: ## Install dependencies exactly as locked (npm ci).
+	$(call node_run) npm ci
+
+deps: ## Check out the pinned Solidity dependencies (git submodules).
+	git submodule update --init --depth 1
+	@rev=$$(git -C templates/foundry/lib/forge-std rev-parse HEAD); \
+	grep -q "\"rev\": \"$$rev\"" templates/foundry/foundry.lock || \
+		{ echo "forge-std is at $$rev, which foundry.lock does not name"; exit 1; }
+
+lock: ## Update package-lock.json after editing a package.json.
+	$(call node_run) npm install --package-lock-only
+
+# Type-aware linting and tsc read the contract types that Hardhat generates.
+lint typecheck: hardhat-build
+
+lint: ## ESLint (type-aware) and Prettier check.
+	$(call node_run) npm run lint
+
+format: ## Rewrite files with Prettier.
+	$(call node_run) npm run format
+
+typecheck: ## TypeScript type check of every workspace.
+	$(call node_run) npm run typecheck
+
+test: ## Unit tests. Tests that read the public RPC are skipped.
+	$(call node_run) npm test
+
+test-live: ## Opt-in tests that read the public test network RPC (read-only).
+	$(call node_run) npm run test:live
+
+foundry-check: ## Format check, build and tests of the Foundry template.
+	$(call foundry_run,templates/foundry) "forge fmt --check && forge build && forge test"
+
+foundry-fmt: ## Format the Foundry template.
+	$(call foundry_run,templates/foundry) "forge fmt"
+
+hardhat-build: ## Compile the Hardhat template, which also generates its types.
+	$(call node_run) npm run build -w templates/hardhat
+
+hardhat-check: hardhat-build ## Tests of the Hardhat template, and its deployment script on a simulated chain.
+	$(call node_run) sh -c "npm test -w templates/hardhat && npm run deploy -w templates/hardhat"
+
+chain: ## Start a local London chain with the predeploys on 127.0.0.1:18546.
+	@set -e; $(call start_chain,$(CHAIN_CONTAINER),-p 127.0.0.1:$(CHAIN_PORT):8545); \
+	echo "Local chain (London, chain id 31337): http://127.0.0.1:$(CHAIN_PORT)"; \
+	echo "Stop it with: make chain-stop"
+
+chain-stop: ## Stop the chain started by make chain.
+	docker stop $(CHAIN_CONTAINER)
+
+# The other containers join the chain container's network: anvil is on
+# 127.0.0.1:8545, the mock explorer on 127.0.0.1:4000. forge verify-contract
+# downloads solc's release list, so the network cannot be closed; the public
+# verification services point to the loopback instead, so that a mistake cannot
+# send source code there.
+NO_PUBLIC_VERIFIERS := --add-host sourcify.dev:127.0.0.1 \
+	--add-host api.etherscan.io:127.0.0.1
+
+test-chain: ## Copy the Foundry template, build, test, deploy and verify it on a local chain.
+	@set -e; rm -rf .cache/smoke/foundry; mkdir -p .cache/smoke/foundry; \
+	trap 'docker stop -t 2 $(TEST_EXPLORER_CONTAINER) $(TEST_CHAIN_CONTAINER) >/dev/null 2>&1' EXIT; \
+	$(call start_chain,$(TEST_CHAIN_CONTAINER),$(NO_PUBLIC_VERIFIERS)); \
+	docker run -d --rm --init --name $(TEST_EXPLORER_CONTAINER) \
+		--network container:$(TEST_CHAIN_CONTAINER) \
+		-v "$(CURDIR)/tools/smoke":/smoke:ro $(NODE_IMAGE) \
+		node /smoke/mock-explorer.ts >/dev/null; \
+	$(call foundry_run,,--network container:$(TEST_CHAIN_CONTAINER) \
+		-e SMOKE_DEPLOYER_KEY=$(ANVIL_DEV_KEY) -e SMOKE_INITIAL_NUMBER=42 \
+		-e SMOKE_VERIFIER_URL=http://127.0.0.1:4000/api) \
+		"tools/smoke/foundry.sh"; \
+	docker logs $(TEST_EXPLORER_CONTAINER) > .cache/smoke/foundry/verification.jsonl; \
+	$(call node_run,--network container:$(TEST_CHAIN_CONTAINER)) npm run test:chain
+
+check: deps install lint typecheck test foundry-check hardhat-check test-chain ## Every check of the repository, from a clean install.
+
+npm: ## Run npm with ARGS in the container.
+	$(call node_run) npm $(ARGS)
+
+shell: ## Interactive shell in the Node container.
+	$(call node_run,-it) bash
+
+clean: ## Remove the node_modules, npm and Hardhat cache volumes.
+	-docker volume rm $(NODE_MODULES_VOLUME) $(NPM_CACHE_VOLUME) $(HARDHAT_CACHE_VOLUME)

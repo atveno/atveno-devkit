@@ -1,0 +1,4 @@
+[submodule "templates/foundry/lib/forge-std"]
+	path = templates/foundry/lib/forge-std
+	url = https://github.com/foundry-rs/forge-std
+	shallow = true

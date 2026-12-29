@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+package-lock.json
+.cache/
+# Foundry projects: build output, and dependencies in submodules.
+templates/foundry/lib/
+templates/foundry/out/
+templates/foundry/cache/
+templates/foundry/broadcast/
+# Hardhat projects: build output.
+templates/hardhat/artifacts/
+templates/hardhat/cache/
+# Markdown is wrapped by hand; Prettier would re-pad its tables.
+*.md

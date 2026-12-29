@@ -1,0 +1,23 @@
+{
+  "name": "atveno-hardhat-template",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hardhat project template for the Atveno chain (London EVM).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "hardhat build",
+    "test": "hardhat test",
+    "deploy": "hardhat run scripts/deploy.ts",
+    "typecheck": "hardhat build && tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-node-test-runner": "3.1.3",
+    "@nomicfoundation/hardhat-viem": "3.1.1",
+    "@nomicfoundation/hardhat-viem-assertions": "3.1.6",
+    "@types/node": "24.19.2",
+    "hardhat": "3.25.0",
+    "typescript": "5.9.3",
+    "viem": "2.58.8"
+  }
+}

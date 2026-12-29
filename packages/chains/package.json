@@ -1,0 +1,17 @@
+{
+  "name": "@atveno/chains",
+  "version": "0.0.0",
+  "private": true,
+  "description": "viem chain definitions, predeploy addresses and wallet parameters for the Atveno chain.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "viem": "2.58.8"
+  }
+}

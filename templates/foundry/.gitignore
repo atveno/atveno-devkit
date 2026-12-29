@@ -1,0 +1,9 @@
+# Build output and deployment records.
+out/
+cache/
+broadcast/
+
+# Private keys live here. Only the placeholder file is committed.
+.env
+.env.*
+!.env.example

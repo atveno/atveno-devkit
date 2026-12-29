@@ -1,0 +1,37 @@
+{
+  "name": "atveno-devkit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Developer kit for the Atveno proof-of-work EVM chain.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "npm@11.19.0",
+  "engines": {
+    "node": "24.21.0",
+    "npm": "11.19.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "templates/hardhat"
+  ],
+  "scripts": {
+    "lint": "eslint . --max-warnings=0 && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:live": "ATVENO_LIVE_TESTS=1 vitest run .live.test.ts",
+    "test:chain": "ATVENO_LOCAL_RPC_URL=http://127.0.0.1:8545 vitest run .chain.test.ts"
+  },
+  "devDependencies": {
+    "@atveno/chains": "0.0.0",
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.2",
+    "eslint": "10.17.0",
+    "prettier": "3.9.10",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "viem": "2.58.8",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
