@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import hardhatNodeTestRunner from "@nomicfoundation/hardhat-node-test-runner";
+import hardhatVerify from "@nomicfoundation/hardhat-verify";
 import hardhatViem from "@nomicfoundation/hardhat-viem";
 import hardhatViemAssertions from "@nomicfoundation/hardhat-viem-assertions";
 import { configVariable, defineConfig } from "hardhat/config";
@@ -25,13 +26,32 @@ const solc = {
 };
 
 export default defineConfig({
-  plugins: [hardhatViem, hardhatViemAssertions, hardhatNodeTestRunner],
+  plugins: [
+    hardhatViem,
+    hardhatViemAssertions,
+    hardhatNodeTestRunner,
+    hardhatVerify,
+  ],
   // Both profiles are written out on purpose: a "production" profile that
   // Hardhat derives by itself drops these settings, evmVersion included.
   solidity: { profiles: { default: solc, production: solc } },
   chainDescriptors: {
-    20261117: { name: "Atveno Testnet", chainType: "l1" },
+    20261117: {
+      name: "Atveno Testnet",
+      chainType: "l1",
+      blockExplorers: {
+        blockscout: {
+          url: "https://scan.atveno.ai",
+          // Keep the final slash. The explorer redirects /api to /api/, and a
+          // redirected verification request loses its content.
+          apiUrl: "https://scan.atveno.ai/api/",
+        },
+      },
+    },
   },
+  // `hardhat verify` sends your source code to the explorer above only. Both of
+  // these services are public, and Hardhat uses them unless they are disabled.
+  verify: { etherscan: { enabled: false }, sourcify: { enabled: false } },
   networks: {
     // The simulated network of `hardhat test`, and of `hardhat run` without
     // --network. Hardhat's own default is a later hardfork.

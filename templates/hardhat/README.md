@@ -6,7 +6,7 @@ with Hardhat 3.25.0 and Node 24.21.0.
 
 | Path | Contents |
 | --- | --- |
-| `hardhat.config.ts` | compiler settings and networks |
+| `hardhat.config.ts` | compiler settings, networks and the block explorer |
 | `contracts/Counter.sol` | sample contract |
 | `test/Counter.ts` | its tests |
 | `test/LondonEvm.ts` | fails if the compiler or a simulated network is raised above London |
@@ -52,6 +52,26 @@ For the test network (chain id 20261117), put the key of an account that holds
 test coins from the [faucet](https://faucet.atveno.ai/) in `.env`, and use
 `--network atvenoTestnet`. The chain can reorganise, so one receipt does not
 make a deployment final.
+
+## Verify a contract
+
+Verification publishes your source code on the test network's explorer,
+<https://scan.atveno.ai/>, a Blockscout. Give the address and the constructor's
+arguments; for the sample, that is the `INITIAL_NUMBER` you deployed with:
+
+```bash
+npx hardhat verify --network atvenoTestnet <address> 0
+```
+
+- Do not change the compiler settings between deployment and verification.
+  If you verify on the explorer's web page, choose compiler 0.8.24, EVM version
+  `london` and 200 optimizer runs.
+- `hardhat.config.ts` disables Etherscan and Sourcify. Both are public services
+  that `hardhat verify` otherwise sends your source code to as well.
+- Keep the slash at the end of the explorer's `apiUrl`. Without it the explorer
+  redirects the request, which loses its content on the way.
+- `hardhat verify` refuses chain ids 31337 and 1337, so it does not work with a
+  local chain that uses one of them.
 
 ## Keep London in every place
 

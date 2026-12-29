@@ -5,7 +5,10 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ATVENO_TESTNET_EXPLORER_API_URL } from "@atveno/chains";
+import {
+  ATVENO_TESTNET_EXPLORER_API_URL,
+  ATVENO_TESTNET_EXPLORER_URL,
+} from "@atveno/chains";
 import { describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -209,5 +212,11 @@ describe("Hardhat template", () => {
       'Version: "london"',
     ]);
     expect(config).toContain("optimizer: { enabled: true, runs: 200 }");
+  });
+
+  it("verifies contracts on the public explorer", () => {
+    const config = readText("templates/hardhat/hardhat.config.ts");
+    expect(config).toContain(`url: "${ATVENO_TESTNET_EXPLORER_URL}",`);
+    expect(config).toContain(`apiUrl: "${ATVENO_TESTNET_EXPLORER_API_URL}",`);
   });
 });
