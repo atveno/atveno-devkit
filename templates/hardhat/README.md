@@ -29,7 +29,7 @@ template was tested with.
 `npm run typecheck` also runs the TypeScript compiler. It builds first, because
 Hardhat generates the contracts' types.
 
-## Deploy
+## Deploy to a local chain
 
 Without `--network`, the script deploys to a simulated chain that is gone when
 it ends:
@@ -38,7 +38,7 @@ it ends:
 npx hardhat run scripts/deploy.ts
 ```
 
-For a local chain, start one in another terminal:
+For a chain that stays, start one in another terminal:
 
 ```bash
 npx hardhat node
@@ -51,10 +51,26 @@ it prints. Then:
 npx hardhat run scripts/deploy.ts --network local
 ```
 
-For the test network (chain id 20261117), put the key of an account that holds
-test coins from the [faucet](https://faucet.atveno.ai/) in `.env`, and use
-`--network atvenoTestnet`. The chain can reorganise, so one receipt does not
-make a deployment final.
+## Deploy to the test network
+
+| Item | Value |
+| --- | --- |
+| Chain id | 20261117 |
+| RPC | `https://rpc-testnet.atveno.ai` (`atvenoTestnet` in `hardhat.config.ts`) |
+| Faucet | <https://faucet.atveno.ai/> |
+| Explorer | <https://scan.atveno.ai/> |
+| Coin | ATV, 18 decimals |
+
+Put the key of an account that holds test coins in `.env`, then:
+
+```bash
+npx hardhat run scripts/deploy.ts --network atvenoTestnet
+```
+
+The target block interval is 10.597 seconds, but proof-of-work blocks arrive
+irregularly. The script prints the transaction's hash before it waits. If it
+stops before it has seen the receipt, look the hash up in the explorer instead
+of deploying a second time.
 
 ## Verify a contract
 
@@ -76,10 +92,70 @@ npx hardhat verify --network atvenoTestnet <address> 0
 - `hardhat verify` refuses chain ids 31337 and 1337, so it does not work with a
   local chain that uses one of them.
 
-## Keep London in every place
+## How Atveno differs from Ethereum
 
-- `evmVersion: "london"` in **both** build profiles. If you leave out
-  `production`, Hardhat derives it from `default` but drops the compiler
-  settings, and solc 0.8.24 then targets a later EVM than Atveno runs.
-- `hardfork: "london"` on `default` and `node`, and on every simulated network
-  you add. Hardhat's own default is later and accepts code that Atveno rejects.
+### Compiler and EVM
+
+- **Keep `evmVersion: "london"` in both build profiles.** Solidity targets
+  Shanghai or later by default since 0.8.20 and then emits `PUSH0`, which does
+  not exist on Atveno. Deploying such code fails and uses up the transaction's
+  gas. The missing instructions are `PUSH0`, `TLOAD`, `TSTORE`, `MCOPY`,
+  `BLOBHASH` and `BLOBBASEFEE`. If you leave out the `production` profile,
+  Hardhat derives it from `default` but drops the compiler settings.
+- **Keep `hardfork: "london"`** on `default` and `node`, and set it on every
+  simulated network you add. Hardhat's own default is later and accepts code
+  that Atveno rejects.
+- **OpenZeppelin Contracts: use v5.4.0.** From 5.5.0 on, `Strings` needs
+  `mcopy` and does not compile for London. `ReentrancyGuardTransient` needs
+  transient storage; use `ReentrancyGuard`.
+
+  ```bash
+  npm install --save-dev --save-exact @openzeppelin/contracts@5.4.0
+  ```
+
+- **Bytecode that you did not compile** (from an npm package, for example) must
+  have been built for London or earlier.
+- **`block.prevrandao` is not random.** It is the same instruction as
+  `block.difficulty` and returns the proof-of-work difficulty.
+- **Precompiles are `0x01` to `0x09`.** A call to a later address, such as
+  `0x0a`, succeeds and returns nothing.
+- **`SELFDESTRUCT` still deletes a contract**, as it did on Ethereum before
+  Cancun. Do not build on either behaviour.
+- Contract code is limited to 24,576 bytes, as on Ethereum.
+
+### Transactions
+
+- Types 0, 1 and 2 are accepted; blob (3) and EIP-7702 (4) transactions are
+  rejected. The deployment script sends type 2.
+- A type 0 transaction needs an EIP-155 chain id. Deployment methods that
+  replay a transaction signed without one ("keyless" deployment) do not work.
+
+### Blocks and confirmations
+
+- **There are no `safe` and `finalized` blocks.** viem's `blockTag: "safe"` and
+  `blockTag: "finalized"` return an error.
+- **The chain can reorganise.** One receipt does not make a deployment final:
+  count the blocks after it, from `latest`. There is no official number of
+  confirmations yet, so keep yours configurable.
+
+### RPC
+
+The public RPC has no `debug_*`, `trace_*`, `txpool_*` or `admin_*` methods, so
+tools that trace do not work with it. The node holds no keys, so
+`eth_sendTransaction` and `eth_sign*` are not available either; Hardhat signs
+with the key in `accounts`.
+
+### Predeployed contracts
+
+The test network has these contracts from block 0, with the same code as on
+Ethereum. Hardhat's simulated networks do not have them.
+
+| Contract | Address |
+| --- | --- |
+| CREATE2 deployer | `0x4e59b44847b379578588920cA78FbF26c0B4956C` |
+| Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` |
+| Safe Singleton Factory | `0x914d7Fec6aaC8cd542e72Bca78B30650d45643d7` |
+| CreateX | `0xba5Ed099633D3B313e4D5F7bdc1305d3c28ba5Ed` |
+
+CreateX mixes the chain id into salts that ask for cross-chain redeploy
+protection, so those addresses differ from Ethereum's.
