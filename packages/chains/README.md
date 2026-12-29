@@ -23,18 +23,18 @@ const client = createPublicClient({ chain: atvenoTestnet, transport: http() });
 | `rpcUrls.default.http` | `https://rpc-testnet.atveno.ai` |
 | `contracts.multicall3` | `0xcA11bde05977b3631167028862bE2a173976CA11`, from genesis (block 0) |
 | `blockTime` | 10597 ms, the target interval (viem derives its polling interval from it) |
-| `blockExplorers` | none: the explorer URL has not been published |
+| `blockExplorers.default` | `https://scan.atveno.ai`, a Blockscout; its Etherscan-compatible API is `https://scan.atveno.ai/api/`, with the trailing slash |
 
 Test coins come from the faucet at `https://faucet.atveno.ai/`.
 
-`createAtvenoTestnet(options)` returns the same definition with an explorer
-or another RPC endpoint, such as a local node:
+`createAtvenoTestnet(options)` returns the same definition with another RPC
+endpoint, such as your own node, or another explorer:
 
 ```ts
 import { createAtvenoTestnet } from "@atveno/chains";
 
 const chain = createAtvenoTestnet({
-  rpcUrl: "http://127.0.0.1:18546",
+  rpcUrl: "http://127.0.0.1:8545",
   blockExplorer: { url: "https://explorer.example", name: "Explorer" },
 });
 ```
@@ -83,11 +83,12 @@ await window.ethereum.request({
 });
 // params[0]: { chainId: "0x13528fd", chainName: "Atveno Testnet",
 //   nativeCurrency: { name: "ATV", symbol: "ATV", decimals: 18 },
-//   rpcUrls: ["https://rpc-testnet.atveno.ai"] }
+//   rpcUrls: ["https://rpc-testnet.atveno.ai"],
+//   blockExplorerUrls: ["https://scan.atveno.ai"] }
 ```
 
-`blockExplorerUrls` is sent only when the chain has an explorer or
-`options.blockExplorerUrl` is given. `options.iconUrls` is passed through.
+`options.blockExplorerUrl` replaces the chain's explorer; for a chain without
+one, `blockExplorerUrls` is left out. `options.iconUrls` is passed through.
 
 ## Production network
 
@@ -109,7 +110,8 @@ From the repository root:
 
 ```bash
 make test       # unit tests; the live test is skipped
-make test-live  # reads the public RPC: eth_chainId and the four predeploys' code
+make test-live  # reads the public RPC and the explorer
 ```
 
-The live test is read-only and sends five requests without retries.
+The live test checks the chain id, the predeploys' code and that the explorer
+shows the same chain. It is read-only and sends eight requests without retries.

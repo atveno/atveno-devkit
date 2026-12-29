@@ -8,6 +8,16 @@ export const ATVENO_TESTNET_CHAIN_ID = 20_261_117;
 /** Public JSON-RPC endpoint of the test network (HTTP). */
 export const ATVENO_TESTNET_RPC_URL = "https://rpc-testnet.atveno.ai";
 
+/** Public block explorer of the test network, a Blockscout. */
+export const ATVENO_TESTNET_EXPLORER_URL = "https://scan.atveno.ai";
+
+/**
+ * The explorer's Etherscan-compatible API, which contract verification tools
+ * use. The trailing slash matters: the explorer redirects `/api` to `/api/`,
+ * and a redirected POST request loses its body.
+ */
+export const ATVENO_TESTNET_EXPLORER_API_URL = `${ATVENO_TESTNET_EXPLORER_URL}/api/`;
+
 /** Target block interval of the test network, in milliseconds. */
 export const ATVENO_TESTNET_BLOCK_TIME_MS = 10_597;
 
@@ -25,13 +35,15 @@ export interface BlockExplorerOption {
 export interface AtvenoTestnetOptions {
   /** HTTP RPC endpoint to use instead of the public one, such as your own node. */
   readonly rpcUrl?: string;
-  /**
-   * The block explorer. The test network's public explorer URL has not been
-   * published yet, so there is no default and the chain has no
-   * `blockExplorers` unless one is given here.
-   */
+  /** Block explorer to use instead of the public one, such as your own. */
   readonly blockExplorer?: BlockExplorerOption;
 }
+
+const publicExplorer: BlockExplorerOption = {
+  url: ATVENO_TESTNET_EXPLORER_URL,
+  name: "Blockscout",
+  apiUrl: ATVENO_TESTNET_EXPLORER_API_URL,
+};
 
 /**
  * Builds the viem chain definition of the public test network.
@@ -45,26 +57,23 @@ export function createAtvenoTestnet(options: AtvenoTestnetOptions = {}) {
     options.rpcUrl ?? ATVENO_TESTNET_RPC_URL,
     "rpcUrl",
   );
-  const explorer = options.blockExplorer;
+  const explorer = options.blockExplorer ?? publicExplorer;
 
   return defineChain({
     id: ATVENO_TESTNET_CHAIN_ID,
     name: "Atveno Testnet",
     nativeCurrency: { name: "ATV", symbol: "ATV", decimals: 18 },
     rpcUrls: { default: { http: [rpcUrl] } },
-    blockExplorers:
-      explorer === undefined
-        ? undefined
-        : {
-            default: {
-              name: explorer.name ?? "Explorer",
-              url: normalizeExplorerUrl(explorer.url, "blockExplorer.url"),
-              apiUrl:
-                explorer.apiUrl === undefined
-                  ? undefined
-                  : requireHttpUrl(explorer.apiUrl, "blockExplorer.apiUrl"),
-            },
-          },
+    blockExplorers: {
+      default: {
+        name: explorer.name ?? "Explorer",
+        url: normalizeExplorerUrl(explorer.url, "blockExplorer.url"),
+        apiUrl:
+          explorer.apiUrl === undefined
+            ? undefined
+            : requireHttpUrl(explorer.apiUrl, "blockExplorer.apiUrl"),
+      },
+    },
     contracts: {
       multicall3: {
         address: atvenoTestnetPredeploys.multicall3.address,
@@ -77,7 +86,7 @@ export function createAtvenoTestnet(options: AtvenoTestnetOptions = {}) {
 }
 
 /**
- * The public test network with its public RPC and no block explorer. Use
- * {@link createAtvenoTestnet} to set an explorer or another RPC endpoint.
+ * The public test network with its public RPC and block explorer. Use
+ * {@link createAtvenoTestnet} for another endpoint or explorer.
  */
 export const atvenoTestnet = createAtvenoTestnet();

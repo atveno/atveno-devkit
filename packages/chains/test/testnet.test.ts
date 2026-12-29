@@ -2,6 +2,8 @@ import { createPublicClient, custom, getChainContractAddress } from "viem";
 import { describe, expect, it } from "vitest";
 import {
   ATVENO_TESTNET_CHAIN_ID,
+  ATVENO_TESTNET_EXPLORER_API_URL,
+  ATVENO_TESTNET_EXPLORER_URL,
   ATVENO_TESTNET_RPC_URL,
   InvalidChainOptionError,
   atvenoTestnet,
@@ -50,8 +52,16 @@ describe("atvenoTestnet", () => {
     expect(atvenoTestnet.blockTime).toBe(10_597);
   });
 
-  it("has no block explorer, because none is published", () => {
-    expect(atvenoTestnet.blockExplorers).toBeUndefined();
+  it("has the public block explorer", () => {
+    expect(atvenoTestnet.blockExplorers).toEqual({
+      default: {
+        name: "Blockscout",
+        url: "https://scan.atveno.ai",
+        apiUrl: "https://scan.atveno.ai/api/",
+      },
+    });
+    expect(ATVENO_TESTNET_EXPLORER_URL).toBe("https://scan.atveno.ai");
+    expect(ATVENO_TESTNET_EXPLORER_API_URL).toBe("https://scan.atveno.ai/api/");
   });
 
   it("works as the chain of a viem client", async () => {
@@ -71,14 +81,14 @@ describe("atvenoTestnet", () => {
 });
 
 describe("createAtvenoTestnet", () => {
-  it("adds a block explorer when one is given", () => {
+  it("replaces the block explorer when one is given", () => {
     const chain = createAtvenoTestnet({
       blockExplorer: {
         url: "https://explorer.example/",
         apiUrl: "https://explorer.example/api",
       },
     });
-    expect(chain.blockExplorers?.default).toEqual({
+    expect(chain.blockExplorers.default).toEqual({
       name: "Explorer",
       url: "https://explorer.example",
       apiUrl: "https://explorer.example/api",
@@ -90,12 +100,20 @@ describe("createAtvenoTestnet", () => {
     const chain = createAtvenoTestnet({
       blockExplorer: { url: "https://explorer.example", name: "Scan" },
     });
-    expect(chain.blockExplorers?.default.name).toBe("Scan");
+    expect(chain.blockExplorers.default.name).toBe("Scan");
   });
 
-  it("replaces the RPC endpoint when one is given", () => {
+  it("does not mix the public explorer's API with another explorer", () => {
+    const chain = createAtvenoTestnet({
+      blockExplorer: { url: "https://explorer.example" },
+    });
+    expect(chain.blockExplorers.default.apiUrl).toBeUndefined();
+  });
+
+  it("replaces only the RPC endpoint when one is given", () => {
     const chain = createAtvenoTestnet({ rpcUrl: "http://127.0.0.1:18546" });
     expect(chain.rpcUrls.default.http).toEqual(["http://127.0.0.1:18546"]);
+    expect(chain.blockExplorers).toEqual(atvenoTestnet.blockExplorers);
   });
 
   it("does not change the default chain object", () => {
@@ -106,7 +124,9 @@ describe("createAtvenoTestnet", () => {
     expect(atvenoTestnet.rpcUrls.default.http).toEqual([
       ATVENO_TESTNET_RPC_URL,
     ]);
-    expect(atvenoTestnet.blockExplorers).toBeUndefined();
+    expect(atvenoTestnet.blockExplorers.default.url).toBe(
+      ATVENO_TESTNET_EXPLORER_URL,
+    );
   });
 
   it.each([

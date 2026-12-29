@@ -22,7 +22,7 @@ The kit is under development. Packages are private and not published to npm.
 | RPC | `https://rpc-testnet.atveno.ai` |
 | Faucet | `https://faucet.atveno.ai/` |
 | Native coin | ATV, 18 decimals |
-| Block explorer | not published yet |
+| Block explorer | `https://scan.atveno.ai/` (Blockscout) |
 
 ## Layout
 

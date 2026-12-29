@@ -13,11 +13,13 @@ describe("toAddEthereumChainParameter", () => {
       chainName: "Atveno Testnet",
       nativeCurrency: { name: "ATV", symbol: "ATV", decimals: 18 },
       rpcUrls: ["https://rpc-testnet.atveno.ai"],
+      blockExplorerUrls: ["https://scan.atveno.ai"],
     });
   });
 
   it("leaves out blockExplorerUrls when there is no explorer", () => {
-    expect(toAddEthereumChainParameter(atvenoTestnet)).not.toHaveProperty(
+    const chain = { ...atvenoTestnet, blockExplorers: undefined };
+    expect(toAddEthereumChainParameter(chain)).not.toHaveProperty(
       "blockExplorerUrls",
     );
   });
