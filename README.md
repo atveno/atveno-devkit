@@ -2,7 +2,7 @@
 
 Tools for building on Atveno, a proof-of-work EVM chain: chain definitions,
 project templates, a bytecode compatibility checker, a confirmation library,
-examples and a documentation site.
+examples and a website.
 
 Atveno differs from Ethereum mainnet in ways that break default tool settings:
 
@@ -35,7 +35,7 @@ The kit is under development. Packages are private and not published to npm.
 | [`templates/foundry`](templates/foundry) | Foundry project template for Atveno | done |
 | [`templates/hardhat`](templates/hardhat) | Hardhat project template for Atveno | in progress: no explorer verification yet |
 | `examples/*` | small end-to-end examples | planned |
-| `docs/` | documentation site | planned |
+| `site/` | website for newcomers: first steps, tutorial, online tools, reference | planned |
 | [`tools/local-chain`](tools/local-chain) | genesis of the local London chain, with the test network's predeploys | done |
 | `tools/smoke` | what `make test-chain` does with a copy of the template, and a mock block explorer | done |
 | `test/` | repository policy tests (pins, private packages, lockfile) and local-chain tests | done |
