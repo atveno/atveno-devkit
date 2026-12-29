@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ATVENO_TESTNET_EXPLORER_API_URL } from "@atveno/chains";
 import { describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -161,6 +162,13 @@ describe("Foundry toolchain", () => {
     expect(settings).toContain('evm_version = "london"');
     expect(settings).toContain("optimizer = true");
     expect(settings).toContain("optimizer_runs = 200");
+  });
+
+  // forge removes a final slash, and the "?" protects it.
+  it("verifies the template's contracts on the public explorer", () => {
+    expect(readText("templates/foundry/.env.example").split("\n")).toContain(
+      `VERIFIER_URL=${ATVENO_TESTNET_EXPLORER_API_URL}?`,
+    );
   });
 
   it("locks every submodule to a tagged commit from GitHub", () => {

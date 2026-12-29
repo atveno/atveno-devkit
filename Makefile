@@ -124,10 +124,10 @@ chain-stop: ## Stop the chain started by make chain.
 # The other containers join the chain container's network: anvil is on
 # 127.0.0.1:8545, the mock explorer on 127.0.0.1:4000. forge verify-contract
 # downloads solc's release list, so the network cannot be closed; the public
-# verification services point to the loopback instead, so that a mistake cannot
-# send source code there.
-NO_PUBLIC_VERIFIERS := --add-host sourcify.dev:127.0.0.1 \
-	--add-host api.etherscan.io:127.0.0.1
+# explorer and verification services point to the loopback instead, so that a
+# mistake cannot send source code there.
+NO_PUBLIC_VERIFIERS := --add-host scan.atveno.ai:127.0.0.1 \
+	--add-host sourcify.dev:127.0.0.1 --add-host api.etherscan.io:127.0.0.1
 
 test-chain: ## Copy the Foundry template, build, test, deploy and verify it on a local chain.
 	@set -e; rm -rf .cache/smoke/foundry; mkdir -p .cache/smoke/foundry; \
@@ -139,7 +139,7 @@ test-chain: ## Copy the Foundry template, build, test, deploy and verify it on a
 		node /smoke/mock-explorer.ts >/dev/null; \
 	$(call foundry_run,,--network container:$(TEST_CHAIN_CONTAINER) \
 		-e SMOKE_DEPLOYER_KEY=$(ANVIL_DEV_KEY) -e SMOKE_INITIAL_NUMBER=42 \
-		-e SMOKE_VERIFIER_URL=http://127.0.0.1:4000/api) \
+		-e SMOKE_EXPLORER_URL=http://127.0.0.1:4000) \
 		"tools/smoke/foundry.sh"; \
 	docker logs $(TEST_EXPLORER_CONTAINER) > .cache/smoke/foundry/verification.jsonl; \
 	$(call node_run,--network container:$(TEST_CHAIN_CONTAINER)) npm run test:chain

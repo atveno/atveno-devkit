@@ -2,10 +2,11 @@
 # Uses the Foundry template the way its README tells a developer to: copy it,
 # fill in .env, build, test, deploy to a local chain, verify the contract.
 # Runs in the Foundry image, next to the local chain and the mock explorer (see
-# test-chain in the Makefile). The results go to .cache/smoke/foundry, where test/local-chain.chain.test.ts checks them.
+# test-chain in the Makefile). The results go to .cache/smoke/foundry, where
+# test/local-chain.chain.test.ts checks them.
 set -eu
 
-: "${SMOKE_DEPLOYER_KEY:?}" "${SMOKE_INITIAL_NUMBER:?}" "${SMOKE_VERIFIER_URL:?}"
+: "${SMOKE_DEPLOYER_KEY:?}" "${SMOKE_INITIAL_NUMBER:?}" "${SMOKE_EXPLORER_URL:?}"
 results=/repo/.cache/smoke/foundry
 project=$(mktemp -d)
 
@@ -16,9 +17,10 @@ tar -C /repo/templates/foundry -cf - --exclude=.git --exclude=./out \
 	tar -C "$project" -xf -
 cd "$project"
 
+# Only the explorer's host changes, so that the template's API path is tested.
 sed -e "s|^DEPLOYER_PRIVATE_KEY=.*|DEPLOYER_PRIVATE_KEY=$SMOKE_DEPLOYER_KEY|" \
 	-e "s|^INITIAL_NUMBER=.*|INITIAL_NUMBER=$SMOKE_INITIAL_NUMBER|" \
-	-e "s|^VERIFIER_URL=.*|VERIFIER_URL=$SMOKE_VERIFIER_URL|" \
+	-e "s|^VERIFIER_URL=https://scan.atveno.ai/|VERIFIER_URL=$SMOKE_EXPLORER_URL/|" \
 	.env.example >.env
 
 echo "== build"

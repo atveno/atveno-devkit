@@ -54,6 +54,7 @@ predeployed contracts (see below).
 | Chain id | 20261117 |
 | RPC | `https://rpc-testnet.atveno.ai` (`atveno_testnet` in `foundry.toml`) |
 | Faucet | <https://faucet.atveno.ai/> |
+| Explorer | <https://scan.atveno.ai/> |
 | Coin | ATV, 18 decimals |
 
 Put the key of an account that holds test coins in `.env`. Without
@@ -73,9 +74,9 @@ with `--resume` instead of deploying a second time.
 
 ## Verify a contract
 
-You need a block explorer with an Etherscan-compatible API, such as
-Blockscout. The test network's public explorer has not been announced yet, so
-its URL is a variable: set `VERIFIER_URL` in `.env` to the explorer's API URL.
+Verification publishes your source code on the test network's explorer,
+<https://scan.atveno.ai/>, a Blockscout. forge reads the URL of the explorer's
+API from `VERIFIER_URL` in `.env`; `.env.example` has it.
 
 ```bash
 forge verify-contract <address> src/Counter.sol:Counter \
@@ -85,9 +86,15 @@ forge verify-contract <address> src/Counter.sol:Counter \
   --watch
 ```
 
+- The result is at `https://scan.atveno.ai/address/<address>`. The link that
+  forge prints does not work, because it is built from the API's URL.
 - **Set both `VERIFIER_URL` and `--verifier`.** With neither, forge sends your
   source code to Sourcify, a public service. With the URL alone, it speaks
   Sourcify's protocol to the explorer and fails.
+- **Keep the `?` at the end of `VERIFIER_URL`.** The API is at `/api/`, and
+  forge drops a final slash. The explorer then redirects the request, which
+  loses its content on the way, and the answer is `Params 'module' and 'action'
+  are required parameters`.
 - The constructor argument is the `INITIAL_NUMBER` you deployed with.
 - Do not change the compiler settings between deployment and verification.
   forge sends the ones in `foundry.toml`. If you verify on the explorer's web

@@ -124,7 +124,7 @@ describe.runIf(rpcUrl !== undefined)("local chain", () => {
     );
     expect(submissions).toHaveLength(1);
     const [submission] = submissions;
-    expect(submission?.path).toBe("/api");
+    expect(submission?.path).toBe("/api/");
     const parameters = submission?.parameters ?? {};
     expect(parameters.contractaddress?.toLowerCase()).toBe(
       readDeployment().contractAddress.toLowerCase(),
