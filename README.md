@@ -33,11 +33,11 @@ The kit is under development. Packages are private and not published to npm.
 | `packages/confirmations` | waiting for confirmations and reading logs on a chain that reorganises | planned |
 | `packages/react` | add-to-wallet button and wagmi configuration helper | planned |
 | [`templates/foundry`](templates/foundry) | Foundry project template for Atveno | done |
-| [`templates/hardhat`](templates/hardhat) | Hardhat project template for Atveno | in progress: no explorer verification yet |
+| [`templates/hardhat`](templates/hardhat) | Hardhat project template for Atveno | done |
 | `examples/*` | small end-to-end examples | planned |
 | `site/` | website for newcomers: first steps, tutorial, online tools, reference | planned |
 | [`tools/local-chain`](tools/local-chain) | genesis of the local London chain, with the test network's predeploys | done |
-| `tools/smoke` | what `make test-chain` does with a copy of the template, and a mock block explorer | done |
+| `tools/smoke` | what `make test-chain` does with a copy of each template, and a mock block explorer | done |
 | `test/` | repository policy tests (pins, private packages, lockfile) and local-chain tests | done |
 
 ## Development
@@ -53,15 +53,16 @@ make check      # every check: what must pass before a commit
 make test       # unit tests only
 make chain      # local London chain on http://127.0.0.1:18546
 make chain-stop # stop it
-make test-chain # copy the Foundry template, then build, test, deploy and verify it on a fresh local chain
+make test-chain # copy each template, then build, test, deploy and verify it on a fresh local chain
 make hardhat-check # build and test the Hardhat template, and run its deployment script
-make test-live  # opt-in, read-only tests against the public test network RPC
+make test-live  # opt-in, read-only tests against the public RPC and explorer
 make help       # every target
 ```
 
-After editing a `package.json`, run `make lock` to update `package-lock.json`,
-then `make check`. `make npm ARGS="..."` runs any npm command in the
-container. `make clean` removes the Docker volumes.
+After editing a `package.json`, run `make lock` to update the lockfiles, then
+`make check`. The Hardhat template has a lockfile of its own, for its copies.
+`make npm ARGS="..."` runs any npm command in the container. `make clean`
+removes the Docker volumes.
 
 Conventions:
 

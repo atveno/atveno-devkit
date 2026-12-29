@@ -134,8 +134,12 @@ describe("package manifests", () => {
   });
 });
 
-describe("package-lock.json", () => {
-  const lockfile = readJson("package-lock.json") as Lockfile;
+describe.each([
+  "package-lock.json",
+  // For copies of the template; npm does not use it in this repository.
+  "templates/hardhat/package-lock.json",
+])("%s", (lockfilePath) => {
+  const lockfile = readJson(lockfilePath) as Lockfile;
 
   it("uses lockfile version 3", () => {
     expect(lockfile.lockfileVersion).toBe(3);
@@ -197,6 +201,17 @@ describe("Foundry toolchain", () => {
 });
 
 describe("Hardhat template", () => {
+  it("has a lockfile for its own package.json", () => {
+    const lockfile = readJson(
+      "templates/hardhat/package-lock.json",
+    ) as Lockfile;
+    const manifest = readJson("templates/hardhat/package.json") as Manifest;
+    expect(lockfile.packages[""]).toMatchObject({
+      name: manifest.name,
+      devDependencies: manifest.devDependencies,
+    });
+  });
+
   it("has the Foundry template's sample contract", () => {
     expect(readText("templates/hardhat/contracts/Counter.sol")).toBe(
       readText("templates/foundry/src/Counter.sol"),

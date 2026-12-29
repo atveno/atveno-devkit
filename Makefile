@@ -17,13 +17,11 @@ HARDHAT_CACHE_VOLUME := $(PREFIX)-hardhat-cache
 FOUNDRY_IMAGE := ghcr.io/foundry-rs/foundry:v1.11.0@sha256:73cea6c040a2389ba81024b192450226be495638e390d3aa1a943c69b4d94610
 FOUNDRY_PLATFORM := linux/amd64
 
-# Local chain: `make chain` publishes it on the host's loopback only. The one
-# that `make test-chain` starts has its own name and publishes no port, so both
+# Local chain: `make chain` publishes it on the host's loopback only. The ones
+# that `make test-chain` starts have their own names and publish no port, so all
 # can run at the same time.
 CHAIN_PORT := 18546
 CHAIN_CONTAINER := $(PREFIX)-chain
-TEST_CHAIN_CONTAINER := $(PREFIX)-test-anvil
-TEST_EXPLORER_CONTAINER := $(PREFIX)-test-explorer
 # First development key that anvil publishes. Worthless outside a local chain.
 ANVIL_DEV_KEY := 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 
@@ -48,12 +46,12 @@ foundry_run = docker run --rm --init --name $(PREFIX)-$@ \
 	-v "$(CURDIR)":/repo -w /repo/$(1) -e HOME=/repo/.cache/home \
 	$(2) $(FOUNDRY_IMAGE)
 
-# $(call start_chain,<container name>,<extra docker run flags>) starts anvil in
-# the background and waits until it answers.
+# $(call start_chain,<container name>,<extra docker run flags>,<extra anvil
+# flags>) starts anvil in the background and waits until it answers.
 start_chain = docker run -d --rm --init --name $(1) \
 	--platform $(FOUNDRY_PLATFORM) $(2) \
 	-v "$(CURDIR)/tools/local-chain":/chain:ro $(FOUNDRY_IMAGE) \
-	"exec anvil --host 0.0.0.0 --hardfork london --init /chain/genesis.json" >/dev/null; \
+	"exec anvil --host 0.0.0.0 --hardfork london --init /chain/genesis.json $(3)" >/dev/null; \
 	for i in $$(seq 1 60); do \
 		if docker exec $(1) cast chain-id >/dev/null 2>&1; then break; fi; \
 		if [ $$i = 60 ]; then docker logs $(1); docker stop $(1); exit 1; fi; \
@@ -65,11 +63,11 @@ start_chain = docker run -d --rm --init --name $(1) \
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install lock deps lint format typecheck test test-live foundry-check foundry-fmt hardhat-build hardhat-check chain chain-stop test-chain check npm shell clean
+.PHONY: help install lock deps lint format typecheck test test-live foundry-check foundry-fmt hardhat-build hardhat-check chain chain-stop test-chain test-chain-foundry test-chain-hardhat check npm shell clean
 
 help: ## List the targets.
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | \
-		awk 'BEGIN { FS = ":.*## " } { printf "  %-14s %s\n", $$1, $$2 }'
+		awk 'BEGIN { FS = ":.*## " } { printf "  %-18s %s\n", $$1, $$2 }'
 
 install: ## Install dependencies exactly as locked (npm ci).
 	$(call node_run) npm ci
@@ -80,8 +78,11 @@ deps: ## Check out the pinned Solidity dependencies (git submodules).
 	grep -q "\"rev\": \"$$rev\"" templates/foundry/foundry.lock || \
 		{ echo "forge-std is at $$rev, which foundry.lock does not name"; exit 1; }
 
-lock: ## Update package-lock.json after editing a package.json.
+# The Hardhat template has its own lockfile for copies of it; npm does not use
+# it inside this repository.
+lock: ## Update the lockfiles after editing a package.json.
 	$(call node_run) npm install --package-lock-only
+	$(call node_run) npm install --package-lock-only --no-workspaces --prefix templates/hardhat
 
 # Type-aware linting and tsc read the contract types that Hardhat generates.
 lint typecheck: hardhat-build
@@ -121,28 +122,43 @@ chain: ## Start a local London chain with the predeploys on 127.0.0.1:18546.
 chain-stop: ## Stop the chain started by make chain.
 	docker stop $(CHAIN_CONTAINER)
 
-# The other containers join the chain container's network: anvil is on
-# 127.0.0.1:8545, the mock explorer on 127.0.0.1:4000. forge verify-contract
-# downloads solc's release list, so the network cannot be closed; the public
-# explorer and verification services point to the loopback instead, so that a
-# mistake cannot send source code there.
+# Each smoke test has its own chain and mock explorer, and the containers that
+# use them join the chain container's network: anvil is on 127.0.0.1:8545, the
+# explorer on 127.0.0.1:4000. The tools download compilers and packages, so the
+# network cannot be closed; the public explorer and verification services point
+# to the loopback instead, so that a mistake cannot send source code there.
 NO_PUBLIC_VERIFIERS := --add-host scan.atveno.ai:127.0.0.1 \
 	--add-host sourcify.dev:127.0.0.1 --add-host api.etherscan.io:127.0.0.1
 
-test-chain: ## Copy the Foundry template, build, test, deploy and verify it on a local chain.
-	@set -e; rm -rf .cache/smoke/foundry; mkdir -p .cache/smoke/foundry; \
-	trap 'docker stop -t 2 $(TEST_EXPLORER_CONTAINER) $(TEST_CHAIN_CONTAINER) >/dev/null 2>&1' EXIT; \
-	$(call start_chain,$(TEST_CHAIN_CONTAINER),$(NO_PUBLIC_VERIFIERS)); \
-	docker run -d --rm --init --name $(TEST_EXPLORER_CONTAINER) \
-		--network container:$(TEST_CHAIN_CONTAINER) \
+# $(call start_smoke,<name>,<extra anvil flags>) begins a smoke test's recipe:
+# an empty .cache/smoke/<name> for the results, the chain and the explorer.
+start_smoke = set -e; rm -rf .cache/smoke/$(1); mkdir -p .cache/smoke/$(1); \
+	trap 'docker stop -t 2 $(PREFIX)-$@-explorer $(PREFIX)-$@-anvil >/dev/null 2>&1' EXIT; \
+	$(call start_chain,$(PREFIX)-$@-anvil,$(NO_PUBLIC_VERIFIERS),$(2)); \
+	docker run -d --rm --init --name $(PREFIX)-$@-explorer $(smoke_network) \
 		-v "$(CURDIR)/tools/smoke":/smoke:ro $(NODE_IMAGE) \
-		node /smoke/mock-explorer.ts >/dev/null; \
-	$(call foundry_run,,--network container:$(TEST_CHAIN_CONTAINER) \
-		-e SMOKE_DEPLOYER_KEY=$(ANVIL_DEV_KEY) -e SMOKE_INITIAL_NUMBER=42 \
-		-e SMOKE_EXPLORER_URL=http://127.0.0.1:4000) \
-		"tools/smoke/foundry.sh"; \
-	docker logs $(TEST_EXPLORER_CONTAINER) > .cache/smoke/foundry/verification.jsonl; \
-	$(call node_run,--network container:$(TEST_CHAIN_CONTAINER)) npm run test:chain
+		node /smoke/mock-explorer.ts >/dev/null
+
+smoke_network = --network container:$(PREFIX)-$@-anvil
+smoke_flags = $(smoke_network) -e SMOKE_DEPLOYER_KEY=$(ANVIL_DEV_KEY) \
+	-e SMOKE_INITIAL_NUMBER=42 -e SMOKE_EXPLORER_URL=http://127.0.0.1:4000
+
+# $(call check_smoke,<name>,<test files>) ends it: checks the results.
+check_smoke = docker logs $(PREFIX)-$@-explorer > .cache/smoke/$(1)/verification.jsonl; \
+	$(call node_run,$(smoke_network)) npm run test:chain -- $(2)
+
+test-chain: test-chain-foundry test-chain-hardhat ## Copy each template, build, test, deploy and verify it on a local chain.
+
+test-chain-foundry: ## The Foundry half of test-chain, and tests of the local chain itself.
+	@$(call start_smoke,foundry); \
+	$(call foundry_run,,$(smoke_flags)) "tools/smoke/foundry.sh"; \
+	$(call check_smoke,foundry,test/local-chain.chain.test.ts test/foundry-template.chain.test.ts)
+
+# `hardhat verify` refuses 31337, the local chain's usual id.
+test-chain-hardhat: ## The Hardhat half of test-chain.
+	@$(call start_smoke,hardhat,--chain-id 31338); \
+	$(call node_run,$(smoke_flags) -e SMOKE_CHAIN_ID=31338) tools/smoke/hardhat.sh; \
+	$(call check_smoke,hardhat,test/hardhat-template.chain.test.ts)
 
 check: deps install lint typecheck test foundry-check hardhat-check test-chain ## Every check of the repository, from a clean install.
 

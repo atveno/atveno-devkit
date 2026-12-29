@@ -3,8 +3,7 @@
 // parameters as a line of JSON, so that a test can check what a tool sent.
 //
 // Like the real explorer, it redirects /api to /api/. A client that follows
-// this with a POST request sends a GET request without the body instead, which
-// the API refuses.
+// this with a POST request sends a GET request without the body instead.
 
 import { createServer } from "node:http";
 

@@ -18,10 +18,13 @@ with Hardhat 3.25.0 and Node 24.21.0.
 Copy this directory, then:
 
 ```bash
-npm install
+npm ci
 npm run build
 npm test
 ```
+
+`npm ci` installs exactly what `package-lock.json` names, the versions this
+template was tested with.
 
 `npm run typecheck` also runs the TypeScript compiler. It builds first, because
 Hardhat generates the contracts' types.
@@ -67,7 +70,7 @@ npx hardhat verify --network atvenoTestnet <address> 0
   If you verify on the explorer's web page, choose compiler 0.8.24, EVM version
   `london` and 200 optimizer runs.
 - `hardhat.config.ts` disables Etherscan and Sourcify. Both are public services
-  that `hardhat verify` otherwise sends your source code to as well.
+  that `hardhat verify` otherwise tries as well.
 - Keep the slash at the end of the explorer's `apiUrl`. Without it the explorer
   redirects the request, which loses its content on the way.
 - `hardhat verify` refuses chain ids 31337 and 1337, so it does not work with a

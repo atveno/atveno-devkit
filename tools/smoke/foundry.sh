@@ -2,8 +2,8 @@
 # Uses the Foundry template the way its README tells a developer to: copy it,
 # fill in .env, build, test, deploy to a local chain, verify the contract.
 # Runs in the Foundry image, next to the local chain and the mock explorer (see
-# test-chain in the Makefile). The results go to .cache/smoke/foundry, where
-# test/local-chain.chain.test.ts checks them.
+# test-chain-foundry in the Makefile). The results go to .cache/smoke/foundry,
+# where test/foundry-template.chain.test.ts checks them.
 set -eu
 
 : "${SMOKE_DEPLOYER_KEY:?}" "${SMOKE_INITIAL_NUMBER:?}" "${SMOKE_EXPLORER_URL:?}"

@@ -20,7 +20,7 @@
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "test:live": "ATVENO_LIVE_TESTS=1 vitest run .live.test.ts",
-    "test:chain": "ATVENO_LOCAL_RPC_URL=http://127.0.0.1:8545 vitest run .chain.test.ts"
+    "test:chain": "ATVENO_LOCAL_RPC_URL=http://127.0.0.1:8545 vitest run"
   },
   "devDependencies": {
     "@atveno/chains": "0.0.0",
