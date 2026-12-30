@@ -265,12 +265,14 @@ describe("a transaction that the node has forgotten", () => {
   it("is not taken for its own replacement", async () => {
     chain.mine(transaction);
     chain.mineEmpty(5);
-    chain.intercept = (method) =>
-      method === "eth_getTransactionReceipt" ? { answer: null } : undefined;
+    // The receipt is there only when it is asked for a second time.
+    chain.intercept = (method) => {
+      if (method !== "eth_getTransactionReceipt") return undefined;
+      chain.intercept = undefined;
+      return { answer: null };
+    };
     const { result } = await startWaiting({ transaction });
-    await nextPoll();
     expect(await peek(result)).toBe("waiting");
-    chain.intercept = undefined;
     await nextPoll();
     expect(await result).toMatchObject({ status: "confirmed" });
   });

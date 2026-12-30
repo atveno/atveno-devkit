@@ -51,7 +51,7 @@ export class TransactionTracker {
   #block: BlockReference | undefined;
   /** The transaction that used the nonce instead, when last seen. */
   #replacement: Transaction | undefined;
-  /** The head at which the state is final until a new block arrives. */
+  /** The head for which the state cannot change until there is another one. */
   #upToDateAt: Hash | undefined;
 
   constructor(client: Client, options: TrackerOptions) {
@@ -103,7 +103,6 @@ export class TransactionTracker {
         return this.#followReplacement(this.#content, head);
       }
     }
-    this.#replacement = undefined;
     this.#setState({
       status: transaction === undefined ? "missing" : "pending",
     });
@@ -178,8 +177,9 @@ export class TransactionTracker {
 
   /**
    * Counts the confirmations of `block`. If they are enough, it also makes sure
-   * that the block is on the chain, and returns `undefined` if it is not: a
-   * receipt can come from a node that has not seen a reorganisation yet.
+   * that `block` and `head` are on the chain now, and returns `undefined` if
+   * not: a receipt can come from a node that has not seen a reorganisation yet,
+   * and one can happen between two requests.
    */
   async #depthOf(
     block: BlockReference,
@@ -190,6 +190,7 @@ export class TransactionTracker {
       block.number >= head.number ? 1 : Number(head.number - block.number) + 1;
     if (confirmations >= this.#confirmations) {
       if (!(await isOnChain(this.#client, block))) return undefined;
+      if (!(await isOnChain(this.#client, head))) return undefined;
     } else {
       this.#upToDateAt = head.hash;
     }

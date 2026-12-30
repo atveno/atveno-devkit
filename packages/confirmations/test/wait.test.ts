@@ -1,4 +1,4 @@
-import { createPublicClient } from "viem";
+import { createPublicClient, numberToHex } from "viem";
 import { mainnet } from "viem/chains";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -109,6 +109,21 @@ describe("confirmations", () => {
     ]);
   });
 
+  it("counts a block that arrives after the head was read", async () => {
+    chain.intercept = (method) => {
+      if (method === "eth_getTransactionReceipt") {
+        chain.intercept = undefined;
+        chain.mine(transaction);
+      }
+      return undefined;
+    };
+    const { result } = await startWaiting({ confirmations: 1 });
+    expect(await result).toMatchObject({
+      status: "confirmed",
+      confirmations: 1,
+    });
+  });
+
   it("reads only the head while no block arrives", async () => {
     const block = chain.mine(transaction);
     const { result } = await startWaiting();
@@ -120,7 +135,7 @@ describe("confirmations", () => {
       "eth_getBlockByNumber(latest)",
     ]);
 
-    // The last poll also makes sure that the block is still on the chain.
+    // The last poll also makes sure that both blocks are still on the chain.
     chain.requests.length = 0;
     chain.mineEmpty(2);
     await nextPoll();
@@ -128,7 +143,8 @@ describe("confirmations", () => {
     expect(chain.requests).toEqual([
       "eth_getBlockByNumber(latest)",
       `eth_getTransactionReceipt(${transaction.hash})`,
-      `eth_getBlockByNumber(0x${block.number.toString(16)})`,
+      `eth_getBlockByNumber(${numberToHex(block.number)})`,
+      `eth_getBlockByNumber(${numberToHex(chain.head.number)})`,
     ]);
   });
 });
@@ -224,6 +240,20 @@ describe("reorganisations", () => {
     });
   });
 
+  it("follows the chain back to the branch it left", async () => {
+    const block = reference(chain.mine(transaction));
+    const { states } = await startWaiting({ timeout: 2_500 });
+    const removed = chain.removeBlocks(1);
+    chain.mine();
+    await nextPoll();
+    chain.removeBlocks(1);
+    chain.restoreBlocks(removed);
+    await nextPoll();
+    const included = { status: "included", block, confirmations: 1 };
+    expect(states).toEqual([included, { status: "pending" }, included]);
+    await vi.advanceTimersByTimeAsync(500);
+  });
+
   // Several nodes can answer behind one URL, and not all are up to date.
   it("does not take a node that is behind for a reorganisation", async () => {
     chain.mine(transaction);
@@ -245,6 +275,28 @@ describe("reorganisations", () => {
       "included",
       "included",
     ]);
+  });
+
+  // The chain with the most work wins, and it can be the shorter one.
+  it("does not count blocks of the branch that it has just left", async () => {
+    chain.mineEmpty(5);
+    chain.intercept = (method) => {
+      if (method === "eth_getTransactionReceipt") {
+        chain.intercept = undefined;
+        chain.removeBlocks(5);
+        chain.mine(transaction);
+        chain.mine();
+      }
+      return undefined;
+    };
+    const { result } = await startWaiting();
+    expect(await peek(result)).toBe("waiting");
+    chain.mine();
+    await nextPoll();
+    expect(await result).toMatchObject({
+      status: "confirmed",
+      confirmations: 3,
+    });
   });
 
   it("does not confirm by a receipt from a block that left the chain", async () => {

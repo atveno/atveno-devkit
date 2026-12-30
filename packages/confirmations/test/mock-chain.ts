@@ -105,12 +105,19 @@ export class MockChain {
 
   /**
    * Removes the last `depth` blocks. Their transactions go back to the pool,
-   * as in a real node. Mine the blocks of the new branch afterwards.
+   * as in a real node. Mine the blocks of the new branch afterwards, or bring
+   * the removed ones back with `restoreBlocks`.
    */
-  removeBlocks(depth: number): void {
-    for (const block of this.#blocks.splice(this.#blocks.length - depth)) {
+  removeBlocks(depth: number): readonly MockBlock[] {
+    const removed = this.#blocks.splice(this.#blocks.length - depth);
+    for (const block of removed) {
       for (const transaction of block.transactions) this.pool.add(transaction);
     }
+    return removed;
+  }
+
+  restoreBlocks(blocks: readonly MockBlock[]): void {
+    this.#blocks.push(...blocks);
   }
 
   transport(): CustomTransport {
