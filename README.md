@@ -31,7 +31,7 @@ The kit is under development. Packages are private and not published to npm.
 | --- | --- | --- |
 | [`packages/chains`](packages/chains) | viem chain definitions, predeploy addresses, wallet parameters | done |
 | `packages/check` | London compatibility checker for compiled bytecode | planned |
-| `packages/confirmations` | waiting for confirmations and reading logs on a chain that reorganises | planned |
+| [`packages/confirmations`](packages/confirmations) | waiting for confirmations and reading logs on a chain that reorganises | in progress: no log reader yet |
 | `packages/react` | add-to-wallet button and wagmi configuration helper | planned |
 | [`templates/foundry`](templates/foundry) | Foundry project template for Atveno | done |
 | [`templates/hardhat`](templates/hardhat) | Hardhat project template for Atveno | done |

@@ -1,0 +1,17 @@
+{
+  "name": "@atveno/confirmations",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Waits for transaction confirmations on a chain that reorganises, such as Atveno.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "viem": "2.58.8"
+  }
+}

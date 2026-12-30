@@ -4,7 +4,7 @@ export class InvalidChainOptionError extends Error {
 }
 
 /**
- * A chain cannot be built because some of its values have not been decided
+ * A chain cannot be built because some of its values have not been published
  * yet. `missing` names the configuration fields that are still empty.
  */
 export class ChainNotConfiguredError extends Error {
