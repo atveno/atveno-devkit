@@ -7,6 +7,8 @@ export type {
   BlockReference,
   ConfirmationResult,
   ConfirmedResult,
+  DroppedResult,
+  NotFoundResult,
   ReplacedResult,
   Replacement,
   TimeoutResult,

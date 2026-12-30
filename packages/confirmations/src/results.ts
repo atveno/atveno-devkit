@@ -86,6 +86,24 @@ export interface ReplacedResult extends ResultBase {
 }
 
 /**
+ * The node had the transaction and does not have it any more, no block includes
+ * it, and its nonce is unused. This is not final: whoever has the signed
+ * transaction can send it again, and it can still be included.
+ */
+export interface DroppedResult extends ResultBase {
+  readonly status: "dropped";
+}
+
+/**
+ * The node never had the transaction during the wait. The hash can be wrong or
+ * from another network. If `transaction` was not given, it can also have been
+ * replaced before the wait began.
+ */
+export interface NotFoundResult extends ResultBase {
+  readonly status: "not-found";
+}
+
+/**
  * Time ran out. This says nothing about the transaction's fate: it can still be
  * included, or confirmed, later.
  */
@@ -99,4 +117,8 @@ export interface TimeoutResult extends ResultBase {
 
 /** How a wait ended. */
 export type ConfirmationResult =
-  ConfirmedResult | ReplacedResult | TimeoutResult;
+  | ConfirmedResult
+  | ReplacedResult
+  | DroppedResult
+  | NotFoundResult
+  | TimeoutResult;

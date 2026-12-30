@@ -17,15 +17,19 @@ import {
 import type { SentTransaction } from "./options.ts";
 import type {
   BlockReference,
-  ConfirmedResult,
-  ReplacedResult,
+  ConfirmationResult,
+  TimeoutResult,
   TransactionState,
 } from "./results.ts";
+
+/** A result that the chain gives. Running out of time is up to the caller. */
+type ChainResult = Exclude<ConfirmationResult, TimeoutResult>;
 
 export interface TrackerOptions {
   readonly hash: Hash;
   readonly confirmations: number;
   readonly transaction?: SentTransaction;
+  readonly maxMissingBlocks?: number;
 }
 
 /**
@@ -35,6 +39,8 @@ export interface TrackerOptions {
  */
 const MIN_SEARCHED_BLOCKS = 32;
 
+const DEFAULT_MAX_MISSING_BLOCKS = 3;
+
 /**
  * Follows one transaction. Each {@link poll} compares what the chain says now
  * with what it said before; the waiting itself is the caller's.
@@ -43,6 +49,7 @@ export class TransactionTracker {
   readonly #client: Client;
   readonly #hash: Hash;
   readonly #confirmations: number;
+  readonly #maxMissingBlocks: number;
   #state: TransactionState | undefined;
   #reorgedFrom: readonly BlockReference[] = [];
   /** The transaction's content, once the caller or the node has given it. */
@@ -51,6 +58,10 @@ export class TransactionTracker {
   #block: BlockReference | undefined;
   /** The transaction that used the nonce instead, when last seen. */
   #replacement: Transaction | undefined;
+  /** Whether the node has known the transaction at any time. */
+  #wasKnown = false;
+  /** The head's number when the node was first found not to know it. */
+  #missingSince: bigint | undefined;
   /** The head for which the state cannot change until there is another one. */
   #upToDateAt: Hash | undefined;
 
@@ -59,6 +70,8 @@ export class TransactionTracker {
     this.#hash = options.hash;
     this.#confirmations = options.confirmations;
     this.#content = options.transaction;
+    this.#maxMissingBlocks =
+      options.maxMissingBlocks ?? DEFAULT_MAX_MISSING_BLOCKS;
   }
 
   /** The state after the last poll. A new object only when it changed. */
@@ -71,7 +84,7 @@ export class TransactionTracker {
   }
 
   /** Looks at the chain once. Returns a result when the wait is over. */
-  async poll(): Promise<ConfirmedResult | ReplacedResult | undefined> {
+  async poll(): Promise<ChainResult | undefined> {
     const head = await getBlock(this.#client, { blockTag: "latest" });
     if (head.hash === this.#upToDateAt) return undefined;
 
@@ -92,6 +105,10 @@ export class TransactionTracker {
       transaction = await findTransaction(this.#client, this.#hash);
       this.#content = transaction ?? this.#content;
     }
+    if (receipt !== undefined || transaction !== undefined) {
+      this.#wasKnown = true;
+      this.#missingSince = undefined;
+    }
     if (receipt !== undefined) return this.#follow(receipt, head);
 
     if (this.#content !== undefined) {
@@ -100,19 +117,31 @@ export class TransactionTracker {
         blockHash: head.hash,
       });
       if (nextNonce > this.#content.nonce) {
+        this.#missingSince = undefined;
         return this.#followReplacement(this.#content, head);
       }
     }
-    this.#setState({
-      status: transaction === undefined ? "missing" : "pending",
-    });
+    if (transaction === undefined) return this.#countMissing(head);
+    this.#setState({ status: "pending" });
     return undefined;
+  }
+
+  #countMissing(head: BlockReference): ChainResult | undefined {
+    this.#setState({ status: "missing" });
+    this.#missingSince ??= head.number;
+    if (head.number - this.#missingSince < this.#maxMissingBlocks) {
+      return undefined;
+    }
+    return {
+      status: this.#wasKnown ? "dropped" : "not-found",
+      reorgedFrom: this.#reorgedFrom,
+    };
   }
 
   async #follow(
     receipt: TransactionReceipt,
     head: BlockReference,
-  ): Promise<ConfirmedResult | undefined> {
+  ): Promise<ChainResult | undefined> {
     this.#block = blockOf(receipt);
     const depth = await this.#depthOf(this.#block, head);
     if (depth === undefined) return undefined;
@@ -130,7 +159,7 @@ export class TransactionTracker {
   async #followReplacement(
     content: SentTransaction,
     head: BlockReference,
-  ): Promise<ReplacedResult | undefined> {
+  ): Promise<ChainResult | undefined> {
     const transaction =
       this.#replacement ??
       (await findByNonce(

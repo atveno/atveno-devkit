@@ -444,6 +444,7 @@ describe("options", () => {
     ["timeout", { timeout: 2 ** 31 }],
     ["pollingInterval", { pollingInterval: -1 }],
     ["pollingInterval", { pollingInterval: Infinity }],
+    ["maxMissingBlocks", { maxMissingBlocks: 0 }],
     ["transaction.from", { transaction: newTransaction({ from: "0x12" }) }],
     ["transaction.nonce", { transaction: newTransaction({ nonce: -1 }) }],
   ])("rejects an unusable %s: %o", async (name, options) => {

@@ -35,6 +35,13 @@ export interface WaitForConfirmationsOptions {
    */
   readonly transaction?: SentTransaction;
   /**
+   * How many new blocks may arrive while the node does not know the
+   * transaction, before the wait ends with `"dropped"` or `"not-found"`. It
+   * takes a node a moment to learn about a transaction, or to put it back in its
+   * pool after a reorganisation. Defaults to 3.
+   */
+  readonly maxMissingBlocks?: number;
+  /**
    * Pause between two polls, in milliseconds. Defaults to the client's
    * `pollingInterval`, which viem derives from the chain's block time.
    */
@@ -50,8 +57,8 @@ const MAX_TIMER_DELAY = 2 ** 31 - 1;
 
 /** Throws {@link InvalidWaitOptionError} for a value that makes no sense. */
 export function checkOptions(options: WaitForConfirmationsOptions): void {
-  const { hash, confirmations, timeout, transaction, pollingInterval } =
-    options;
+  const { hash, confirmations, timeout } = options;
+  const { transaction, maxMissingBlocks, pollingInterval } = options;
   if (!isHash(hash)) {
     throw new InvalidWaitOptionError(
       `hash must be a transaction hash, got "${String(hash)}"`,
@@ -61,6 +68,9 @@ export function checkOptions(options: WaitForConfirmationsOptions): void {
   if (timeout !== Infinity) requireDelay(timeout, "timeout");
   if (pollingInterval !== undefined) {
     requireDelay(pollingInterval, "pollingInterval");
+  }
+  if (maxMissingBlocks !== undefined) {
+    requireInteger(maxMissingBlocks, 1, "maxMissingBlocks");
   }
   if (transaction !== undefined) {
     if (!isAddress(transaction.from, { strict: false })) {
