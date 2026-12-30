@@ -6,8 +6,9 @@ examples and a website.
 
 Atveno differs from Ethereum mainnet in ways that break default tool settings:
 
-- The EVM is fixed at **London**. Compile with `evmVersion: "london"`;
-  Solidity's default target since 0.8.20 emits `PUSH0`, which Atveno rejects.
+- Atveno runs the **London** instruction set. Compile with
+  `evmVersion: "london"`; Solidity's default target since 0.8.20 emits `PUSH0`,
+  which Atveno rejects.
 - There are no `safe` or `finalized` blocks. The chain can reorganise, so
   count confirmations from `latest`. No official confirmation count exists
   yet.

@@ -48,9 +48,9 @@ const publicExplorer: BlockExplorerOption = {
 /**
  * Builds the viem chain definition of the public test network.
  *
- * Atveno is a proof-of-work chain fixed at the London EVM. It has no `safe` or
- * `finalized` blocks and can reorganise: read from `latest` and count
- * confirmations yourself.
+ * Atveno is a proof-of-work chain that runs the London instruction set. It has
+ * no `safe` or `finalized` blocks and can reorganise: read from `latest` and
+ * count confirmations yourself.
  */
 export function createAtvenoTestnet(options: AtvenoTestnetOptions = {}) {
   const rpcUrl = requireHttpUrl(

@@ -1,5 +1,6 @@
-# Atveno's EVM is fixed at London. Never raise evm_version: from Shanghai on,
-# the compiler emits instructions (PUSH0, MCOPY, ...) that Atveno rejects.
+# Atveno runs the London instruction set. Do not raise evm_version: from
+# Shanghai on, the compiler emits instructions (PUSH0, MCOPY, ...) that Atveno
+# rejects.
 
 [profile.default]
 src = "src"

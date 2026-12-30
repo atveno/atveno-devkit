@@ -1,7 +1,7 @@
 # Atveno Foundry template
 
 A Foundry project for Atveno, a proof-of-work EVM chain. The compiler and the
-test EVM are set to London, the only EVM version Atveno runs. Tested with
+test EVM are set to London, the instruction set Atveno runs. Tested with
 Foundry v1.11.0.
 
 | Path | Contents |
