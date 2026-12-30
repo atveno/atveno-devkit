@@ -1,4 +1,9 @@
-import type { Hash, TransactionReceipt } from "viem";
+import type {
+  Hash,
+  ReplacementReason,
+  Transaction,
+  TransactionReceipt,
+} from "viem";
 
 /**
  * A block, named by its hash as well as its number: after a reorganisation
@@ -18,6 +23,16 @@ export type TransactionState =
   /** `block` includes the transaction. */
   | {
       readonly status: "included";
+      readonly block: BlockReference;
+      readonly confirmations: number;
+    }
+  /**
+   * `block` includes `replacement`, another transaction with the same sender
+   * and nonce. As long as it does, no block can include the transaction.
+   */
+  | {
+      readonly status: "replaced";
+      readonly replacement: Hash;
       readonly block: BlockReference;
       readonly confirmations: number;
     };
@@ -42,6 +57,34 @@ export interface ConfirmedResult extends ResultBase {
   readonly confirmations: number;
 }
 
+/** The transaction that took the place of the one that was waited for. */
+export interface Replacement {
+  /**
+   * - `"repriced"`: it does the same (recipient, value and data), usually for a
+   *   higher fee. This is what a wallet's "speed up" sends.
+   * - `"cancelled"`: it sends nothing to the sender itself. This is what a
+   *   wallet's "cancel" sends.
+   * - `"replaced"`: it does something else.
+   */
+  readonly reason: ReplacementReason;
+  readonly transaction: Transaction;
+  readonly receipt: TransactionReceipt;
+  readonly confirmations: number;
+}
+
+/**
+ * Another transaction with the same sender and nonce has the confirmations that
+ * were asked for, so this one will not be included.
+ */
+export interface ReplacedResult extends ResultBase {
+  readonly status: "replaced";
+  /**
+   * `undefined` if the nonce was used in a block older than the ones that were
+   * searched. It has more than enough confirmations then.
+   */
+  readonly replacement: Replacement | undefined;
+}
+
 /**
  * Time ran out. This says nothing about the transaction's fate: it can still be
  * included, or confirmed, later.
@@ -55,4 +98,5 @@ export interface TimeoutResult extends ResultBase {
 }
 
 /** How a wait ended. */
-export type ConfirmationResult = ConfirmedResult | TimeoutResult;
+export type ConfirmationResult =
+  ConfirmedResult | ReplacedResult | TimeoutResult;

@@ -1,16 +1,39 @@
-import type { Client, Hash, TransactionReceipt } from "viem";
-import { getBlock } from "viem/actions";
-import { findReceipt, findTransaction, isOnChain } from "./chain-reader.ts";
+import { isAddressEqual } from "viem";
+import type {
+  Address,
+  Client,
+  Hash,
+  ReplacementReason,
+  Transaction,
+  TransactionReceipt,
+} from "viem";
+import { getBlock, getTransactionCount } from "viem/actions";
+import {
+  findByNonce,
+  findReceipt,
+  findTransaction,
+  isOnChain,
+} from "./chain-reader.ts";
+import type { SentTransaction } from "./options.ts";
 import type {
   BlockReference,
   ConfirmedResult,
+  ReplacedResult,
   TransactionState,
 } from "./results.ts";
 
 export interface TrackerOptions {
   readonly hash: Hash;
   readonly confirmations: number;
+  readonly transaction?: SentTransaction;
 }
+
+/**
+ * How many blocks to search at least for the transaction that used the nonce.
+ * Usually it is in one of the last few; only a wait that starts long after the
+ * replacement has to look further back.
+ */
+const MIN_SEARCHED_BLOCKS = 32;
 
 /**
  * Follows one transaction. Each {@link poll} compares what the chain says now
@@ -18,17 +41,24 @@ export interface TrackerOptions {
  */
 export class TransactionTracker {
   readonly #client: Client;
-  readonly #options: TrackerOptions;
+  readonly #hash: Hash;
+  readonly #confirmations: number;
   #state: TransactionState | undefined;
   #reorgedFrom: readonly BlockReference[] = [];
+  /** The transaction's content, once the caller or the node has given it. */
+  #content: SentTransaction | undefined;
   /** The block that included the transaction when last seen. */
   #block: BlockReference | undefined;
-  /** The head for which the state of an included transaction is up to date. */
+  /** The transaction that used the nonce instead, when last seen. */
+  #replacement: Transaction | undefined;
+  /** The head at which the state is final until a new block arrives. */
   #upToDateAt: Hash | undefined;
 
   constructor(client: Client, options: TrackerOptions) {
     this.#client = client;
-    this.#options = options;
+    this.#hash = options.hash;
+    this.#confirmations = options.confirmations;
+    this.#content = options.transaction;
   }
 
   /** The state after the last poll. A new object only when it changed. */
@@ -41,12 +71,11 @@ export class TransactionTracker {
   }
 
   /** Looks at the chain once. Returns a result when the wait is over. */
-  async poll(): Promise<ConfirmedResult | undefined> {
+  async poll(): Promise<ConfirmedResult | ReplacedResult | undefined> {
     const head = await getBlock(this.#client, { blockTag: "latest" });
-    // Only a new head can change anything for an included transaction.
     if (head.hash === this.#upToDateAt) return undefined;
 
-    const receipt = await findReceipt(this.#client, this.#options.hash);
+    const receipt = await findReceipt(this.#client, this.#hash);
     if (this.#block !== undefined && this.#block.hash !== receipt?.blockHash) {
       // If the block is still there, the answer came from a node that is
       // behind others at the same URL. The next poll asks again.
@@ -55,9 +84,26 @@ export class TransactionTracker {
       this.#block = undefined;
     }
     this.#upToDateAt = undefined;
+
+    // An included transaction is read once as well: if a reorganisation takes
+    // it out of its block, only its nonce can show what became of it.
+    let transaction: Transaction | undefined;
+    if (receipt === undefined || this.#content === undefined) {
+      transaction = await findTransaction(this.#client, this.#hash);
+      this.#content = transaction ?? this.#content;
+    }
     if (receipt !== undefined) return this.#follow(receipt, head);
 
-    const transaction = await findTransaction(this.#client, this.#options.hash);
+    if (this.#content !== undefined) {
+      const nextNonce = await getTransactionCount(this.#client, {
+        address: this.#content.from,
+        blockHash: head.hash,
+      });
+      if (nextNonce > this.#content.nonce) {
+        return this.#followReplacement(this.#content, head);
+      }
+    }
+    this.#replacement = undefined;
     this.#setState({
       status: transaction === undefined ? "missing" : "pending",
     });
@@ -68,20 +114,86 @@ export class TransactionTracker {
     receipt: TransactionReceipt,
     head: BlockReference,
   ): Promise<ConfirmedResult | undefined> {
-    const block = { number: receipt.blockNumber, hash: receipt.blockHash };
-    const confirmations = countConfirmations(block, head);
-    this.#block = block;
-    if (confirmations >= this.#options.confirmations) {
-      // The receipt can come from a node that has not seen a reorganisation
-      // yet, so ask for the block itself before calling it confirmed.
-      if (!(await isOnChain(this.#client, block))) return undefined;
-      this.#setState({ status: "included", block, confirmations });
-      const reorgedFrom = this.#reorgedFrom;
-      return { status: "confirmed", receipt, confirmations, reorgedFrom };
+    this.#block = blockOf(receipt);
+    const depth = await this.#depthOf(this.#block, head);
+    if (depth === undefined) return undefined;
+    this.#setState({ status: "included", ...depth });
+    if (depth.confirmations < this.#confirmations) return undefined;
+    return {
+      status: "confirmed",
+      receipt,
+      confirmations: depth.confirmations,
+      reorgedFrom: this.#reorgedFrom,
+    };
+  }
+
+  /** Follows whatever used the nonce of `content` on the chain at `head`. */
+  async #followReplacement(
+    content: SentTransaction,
+    head: BlockReference,
+  ): Promise<ReplacedResult | undefined> {
+    const transaction =
+      this.#replacement ??
+      (await findByNonce(
+        this.#client,
+        content,
+        head.hash,
+        Math.max(this.#confirmations, MIN_SEARCHED_BLOCKS),
+      ));
+    if (transaction === undefined) {
+      // Used before the searched blocks, which are at least as many as the
+      // confirmations asked for.
+      return {
+        status: "replaced",
+        replacement: undefined,
+        reorgedFrom: this.#reorgedFrom,
+      };
     }
-    this.#setState({ status: "included", block, confirmations });
-    this.#upToDateAt = head.hash;
-    return undefined;
+    // The transaction itself is in a block, and its receipt is not there yet.
+    if (transaction.hash === this.#hash) return undefined;
+
+    const receipt = await findReceipt(this.#client, transaction.hash);
+    // Without a receipt it has left the chain: the next poll searches again.
+    this.#replacement = receipt && transaction;
+    if (receipt === undefined) return undefined;
+    const depth = await this.#depthOf(blockOf(receipt), head);
+    if (depth === undefined) return undefined;
+    this.#setState({
+      status: "replaced",
+      replacement: transaction.hash,
+      ...depth,
+    });
+    if (depth.confirmations < this.#confirmations) return undefined;
+    return {
+      status: "replaced",
+      replacement: {
+        reason: replacementReason(content, transaction),
+        transaction,
+        receipt,
+        confirmations: depth.confirmations,
+      },
+      reorgedFrom: this.#reorgedFrom,
+    };
+  }
+
+  /**
+   * Counts the confirmations of `block`. If they are enough, it also makes sure
+   * that the block is on the chain, and returns `undefined` if it is not: a
+   * receipt can come from a node that has not seen a reorganisation yet.
+   */
+  async #depthOf(
+    block: BlockReference,
+    head: BlockReference,
+  ): Promise<{ block: BlockReference; confirmations: number } | undefined> {
+    // The head was read first, so the block can already be a newer one.
+    const confirmations =
+      block.number >= head.number ? 1 : Number(head.number - block.number) + 1;
+    if (confirmations >= this.#confirmations) {
+      if (!(await isOnChain(this.#client, block))) return undefined;
+    } else {
+      this.#upToDateAt = head.hash;
+    }
+    return { block, confirmations };
   }
 
   #setState(state: TransactionState): void {
@@ -89,23 +201,37 @@ export class TransactionTracker {
   }
 }
 
-/** Confirmations of `block` on the chain that ends at `head`; its own is 1. */
-function countConfirmations(
-  block: BlockReference,
-  head: BlockReference,
-): number {
-  // The head was read first, so the block can already be a newer one.
-  return block.number >= head.number
-    ? 1
-    : Number(head.number - block.number) + 1;
+function blockOf(receipt: TransactionReceipt): BlockReference {
+  return { number: receipt.blockNumber, hash: receipt.blockHash };
 }
 
 function isSameState(
   a: TransactionState | undefined,
   b: TransactionState,
 ): boolean {
-  if (a?.status !== "included" || b.status !== "included") {
-    return a?.status === b.status;
-  }
+  if (a?.status !== b.status) return false;
+  if (!("block" in a) || !("block" in b)) return true;
+  // A block has only one transaction with a given sender and nonce.
   return a.block.hash === b.block.hash && a.confirmations === b.confirmations;
+}
+
+function replacementReason(
+  original: SentTransaction,
+  replacement: Transaction,
+): ReplacementReason {
+  const { from, to, value, input } = replacement;
+  if (
+    isSameRecipient(to, original.to) &&
+    value === original.value &&
+    input.toLowerCase() === original.input.toLowerCase()
+  ) {
+    return "repriced";
+  }
+  if (isSameRecipient(to, from) && value === 0n) return "cancelled";
+  return "replaced";
+}
+
+/** Compares recipients; `null` is the creation of a contract. */
+function isSameRecipient(a: Address | null, b: Address | null): boolean {
+  return a === null || b === null ? a === b : isAddressEqual(a, b);
 }

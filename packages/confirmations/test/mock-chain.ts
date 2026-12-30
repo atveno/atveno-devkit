@@ -8,6 +8,7 @@ import {
   type Hash,
   type Hex,
   custom,
+  isAddressEqual,
   numberToHex,
 } from "viem";
 
@@ -54,7 +55,9 @@ export function newTransaction(
 
 export class MockChain {
   /** The chain, from block 0. */
-  #blocks: MockBlock[] = [];
+  readonly #blocks: MockBlock[] = [];
+  /** Every block ever mined: a node knows the ones that left the chain too. */
+  readonly #known = new Map<Hash, MockBlock>();
   /** What the node's pool holds. */
   readonly pool = new Set<MockTransaction>();
   /** Every request so far, as `method(first parameter)`. */
@@ -75,7 +78,7 @@ export class MockChain {
     return head;
   }
 
-  /** Adds a block, and takes its transactions out of the pool. */
+  /** Adds a block, and takes transactions it makes impossible from the pool. */
   mine(...transactions: MockTransaction[]): MockBlock {
     const parent = this.#blocks.at(-1);
     const block: MockBlock = {
@@ -85,7 +88,14 @@ export class MockChain {
       transactions,
     };
     this.#blocks.push(block);
-    for (const transaction of transactions) this.pool.delete(transaction);
+    this.#known.set(block.hash, block);
+    for (const { from, nonce } of transactions) {
+      for (const pooled of this.pool) {
+        if (pooled.from === from && pooled.nonce === nonce) {
+          this.pool.delete(pooled);
+        }
+      }
+    }
     return block;
   }
 
@@ -123,7 +133,11 @@ export class MockChain {
     const [first] = params;
     switch (method) {
       case "eth_getBlockByNumber":
-        return formatBlock(this.#blockAt(first));
+        return formatBlock(this.#blockAt(first), params[1]);
+      case "eth_getBlockByHash":
+        return formatBlock(this.#known.get(first as Hash), params[1]);
+      case "eth_getTransactionCount":
+        return numberToHex(this.#nextNonce(first as Address, params[1]));
       case "eth_getTransactionReceipt":
         return this.#receipt(first);
       case "eth_getTransactionByHash":
@@ -139,6 +153,21 @@ export class MockChain {
       return this.#blocks[Number(tagOrNumber)];
     }
     throw new Error(`Unknown block: ${String(tagOrNumber)}`);
+  }
+
+  /** The next nonce of `address` in the state after a block. */
+  #nextNonce(address: Address, at: unknown): number {
+    let block = this.#known.get((at as { blockHash: Hash }).blockHash);
+    if (block === undefined) throw new Error("block not found");
+    let nonce = 0;
+    for (; block; block = this.#known.get(block.parentHash)) {
+      for (const transaction of block.transactions) {
+        if (isAddressEqual(transaction.from, address)) {
+          nonce = Math.max(nonce, transaction.nonce + 1);
+        }
+      }
+    }
+    return nonce;
   }
 
   #includingBlock(hash: unknown): MockBlock | undefined {
@@ -162,13 +191,20 @@ export class MockChain {
   }
 }
 
-function formatBlock(block: MockBlock | undefined): object | null {
+function formatBlock(
+  block: MockBlock | undefined,
+  includeTransactions: unknown,
+): object | null {
   if (block === undefined) return null;
   return {
     number: numberToHex(block.number),
     hash: block.hash,
     parentHash: block.parentHash,
-    transactions: block.transactions.map((transaction) => transaction.hash),
+    transactions: block.transactions.map((transaction) =>
+      includeTransactions === true
+        ? formatTransaction(transaction, block)
+        : transaction.hash,
+    ),
   };
 }
 

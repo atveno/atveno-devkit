@@ -1,12 +1,18 @@
-import { createClient, createPublicClient } from "viem";
+import { createPublicClient } from "viem";
 import { mainnet } from "viem/chains";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   InvalidWaitOptionError,
-  type TransactionState,
   type WaitForConfirmationsOptions,
   waitForConfirmations,
 } from "../src/index.ts";
+import {
+  nextPoll,
+  peek,
+  reference,
+  startWaitingFor,
+  useFakeTimers,
+} from "./harness.ts";
 import {
   MockChain,
   type MockBlock,
@@ -15,56 +21,21 @@ import {
   newTransaction,
 } from "./mock-chain.ts";
 
-const POLLING_INTERVAL = 1_000;
-
 let chain: MockChain;
 let transaction: MockTransaction;
 
+useFakeTimers();
+
 beforeEach(() => {
-  vi.useFakeTimers();
   chain = new MockChain();
   chain.mineEmpty(5);
   transaction = newTransaction();
   chain.pool.add(transaction);
 });
 
-afterEach(() => {
-  // Whatever the outcome, a finished wait leaves no timer behind.
-  expect(vi.getTimerCount()).toBe(0);
-  vi.useRealTimers();
-});
-
 /** Starts to wait for 3 confirmations, and lets the first poll finish. */
-async function startWaiting(
-  options: Partial<WaitForConfirmationsOptions> = {},
-) {
-  const states: TransactionState[] = [];
-  const client = createClient({ transport: chain.transport() });
-  const result = waitForConfirmations(client, {
-    hash: transaction.hash,
-    confirmations: 3,
-    timeout: 60_000,
-    pollingInterval: POLLING_INTERVAL,
-    onProgress: (state) => states.push(state),
-    ...options,
-  });
-  // A test that expects a rejection looks at it later.
-  result.catch(() => undefined);
-  await vi.advanceTimersByTimeAsync(0);
-  return { result, states };
-}
-
-function nextPoll() {
-  return vi.advanceTimersByTimeAsync(POLLING_INTERVAL);
-}
-
-/** What `result` is now: its value, or "waiting". */
-function peek<T>(result: Promise<T>): Promise<T | "waiting"> {
-  return Promise.race([result, Promise.resolve("waiting" as const)]);
-}
-
-function reference({ number, hash }: MockBlock) {
-  return { number, hash };
+function startWaiting(options: Partial<WaitForConfirmationsOptions> = {}) {
+  return startWaitingFor(transaction.hash, chain, options);
 }
 
 describe("confirmations", () => {
@@ -421,6 +392,8 @@ describe("options", () => {
     ["timeout", { timeout: 2 ** 31 }],
     ["pollingInterval", { pollingInterval: -1 }],
     ["pollingInterval", { pollingInterval: Infinity }],
+    ["transaction.from", { transaction: newTransaction({ from: "0x12" }) }],
+    ["transaction.nonce", { transaction: newTransaction({ nonce: -1 }) }],
   ])("rejects an unusable %s: %o", async (name, options) => {
     const { result } = await startWaiting(options);
     await expect(result).rejects.toThrow(InvalidWaitOptionError);

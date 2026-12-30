@@ -1,7 +1,16 @@
-import { isHash } from "viem";
-import type { Hash } from "viem";
+import { isAddress, isHash } from "viem";
+import type { Address, Hash, Hex } from "viem";
 import { InvalidWaitOptionError } from "./errors.ts";
 import type { TransactionState } from "./results.ts";
+
+/** What tells a transaction's replacement from others, named as in viem. */
+export interface SentTransaction {
+  readonly from: Address;
+  readonly nonce: number;
+  readonly to: Address | null;
+  readonly value: bigint;
+  readonly input: Hex;
+}
 
 /** Options for `waitForConfirmations`. */
 export interface WaitForConfirmationsOptions {
@@ -20,6 +29,12 @@ export interface WaitForConfirmationsOptions {
    */
   readonly timeout: number;
   /**
+   * The transaction as you sent it, if you have it. The wait asks the node for
+   * it, but a node forgets a transaction that was replaced: without this, a
+   * wait that starts after that cannot tell what happened.
+   */
+  readonly transaction?: SentTransaction;
+  /**
    * Pause between two polls, in milliseconds. Defaults to the client's
    * `pollingInterval`, which viem derives from the chain's block time.
    */
@@ -35,23 +50,33 @@ const MAX_TIMER_DELAY = 2 ** 31 - 1;
 
 /** Throws {@link InvalidWaitOptionError} for a value that makes no sense. */
 export function checkOptions(options: WaitForConfirmationsOptions): void {
-  const { hash, confirmations, timeout, pollingInterval } = options;
+  const { hash, confirmations, timeout, transaction, pollingInterval } =
+    options;
   if (!isHash(hash)) {
     throw new InvalidWaitOptionError(
       `hash must be a transaction hash, got "${String(hash)}"`,
     );
   }
-  requireCount(confirmations, "confirmations");
+  requireInteger(confirmations, 1, "confirmations");
   if (timeout !== Infinity) requireDelay(timeout, "timeout");
   if (pollingInterval !== undefined) {
     requireDelay(pollingInterval, "pollingInterval");
   }
+  if (transaction !== undefined) {
+    if (!isAddress(transaction.from, { strict: false })) {
+      throw new InvalidWaitOptionError(
+        `transaction.from must be an address, got "${String(transaction.from)}"`,
+      );
+    }
+    requireInteger(transaction.nonce, 0, "transaction.nonce");
+  }
 }
 
-function requireCount(value: number, label: string): void {
-  if (!Number.isSafeInteger(value) || value < 1) {
+function requireInteger(value: number, minimum: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < minimum) {
     throw new InvalidWaitOptionError(
-      `${label} must be a whole number of at least 1, got ${String(value)}`,
+      `${label} must be a whole number of at least ${String(minimum)}, ` +
+        `got ${String(value)}`,
     );
   }
 }
