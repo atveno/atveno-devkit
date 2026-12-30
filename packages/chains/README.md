@@ -92,9 +92,9 @@ one, `blockExplorerUrls` is left out. `options.iconUrls` is passed through.
 
 ## Production network
 
-The production network will start from a new genesis with a new chain id.
-Its parameters have not been published, so the package exports no production
-chain object:
+The production network is planned after the public test network. Its
+parameters have not been published, so the package exports no production chain
+object:
 
 - `atvenoMainnetConfig` holds the values, all empty for now.
 - `getAtvenoMainnet()` throws `ChainNotConfiguredError`, whose `missing` lists

@@ -1,5 +1,5 @@
-// The production network's parameters do not exist yet. These tests prove
-// that the package exports no usable production chain until they do.
+// The production network's parameters have not been published. These tests
+// prove that the package exports no usable production chain until they are.
 
 import type { Chain } from "viem";
 import { describe, expect, it } from "vitest";

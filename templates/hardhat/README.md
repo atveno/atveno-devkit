@@ -1,7 +1,7 @@
 # Atveno Hardhat template
 
 A Hardhat 3 project for Atveno, a proof-of-work EVM chain. The compiler and the
-simulated networks are set to London, the only EVM version Atveno runs. Tested
+simulated networks are set to London, the instruction set Atveno runs. Tested
 with Hardhat 3.25.0 and Node 24.21.0.
 
 | Path | Contents |

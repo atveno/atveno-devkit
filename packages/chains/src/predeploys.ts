@@ -23,8 +23,8 @@ export interface Predeploy {
  * - `createX` mixes the chain id into salts that request cross-chain redeploy
  *   protection, so addresses derived from such salts differ from Ethereum's.
  *
- * The production network will have its own genesis; whether it carries the
- * same contracts is not decided.
+ * Whether the production network will have these contracts has not been
+ * published. Check for their code there before relying on them.
  */
 export const atvenoTestnetPredeploys = {
   create2Deployer: {

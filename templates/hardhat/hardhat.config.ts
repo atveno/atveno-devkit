@@ -18,8 +18,9 @@ const solc = {
   // Without this, Hardhat compiles with an unofficial build on ARM64 Linux.
   preferWasm: true,
   settings: {
-    // Atveno's EVM is fixed at London. Never raise this: from Shanghai on, the
-    // compiler emits instructions (PUSH0, MCOPY, ...) that Atveno rejects.
+    // Atveno runs the London instruction set. Do not raise this: from Shanghai
+    // on, the compiler emits instructions (PUSH0, MCOPY, ...) that Atveno
+    // rejects.
     evmVersion: "london",
     optimizer: { enabled: true, runs: 200 },
   },

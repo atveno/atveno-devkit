@@ -5,7 +5,7 @@ import { normalizeExplorerUrl, requireHttpUrl } from "./urls.ts";
 
 /**
  * Parameters of the Atveno production network. `null` and empty lists mean
- * "not decided yet".
+ * "not published yet".
  */
 export interface AtvenoMainnetConfig {
   readonly id: number | null;
@@ -24,8 +24,8 @@ export interface AtvenoMainnetConfig {
 }
 
 /**
- * The production network will start from a new genesis with a new chain id.
- * None of its parameters have been published, so every value is empty and
+ * The production network is planned after the public test network. None of its
+ * parameters have been published, so every value is empty and
  * {@link getAtvenoMainnet} throws. Fill the values in here once they are
  * published; nothing else needs to change.
  */
