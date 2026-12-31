@@ -63,11 +63,11 @@ start_chain = docker run -d --rm --init --name $(1) \
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install lock deps lint format typecheck test test-live foundry-check foundry-fmt hardhat-build hardhat-check chain chain-stop test-chain test-chain-foundry test-chain-hardhat check npm shell clean
+.PHONY: help install lock deps lint format typecheck test test-live foundry-check foundry-fmt hardhat-build hardhat-check chain chain-stop test-chain test-chain-foundry test-chain-hardhat test-chain-confirmations check npm shell clean
 
 help: ## List the targets.
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | \
-		awk 'BEGIN { FS = ":.*## " } { printf "  %-18s %s\n", $$1, $$2 }'
+		awk 'BEGIN { FS = ":.*## " } { printf "  %-25s %s\n", $$1, $$2 }'
 
 install: ## Install dependencies exactly as locked (npm ci).
 	$(call node_run) npm ci
@@ -147,18 +147,26 @@ smoke_flags = $(smoke_network) -e SMOKE_DEPLOYER_KEY=$(ANVIL_DEV_KEY) \
 check_smoke = docker logs $(PREFIX)-$@-explorer > .cache/smoke/$(1)/verification.jsonl; \
 	$(call node_run,$(smoke_network)) npm run test:chain -- $(2)
 
-test-chain: test-chain-foundry test-chain-hardhat ## Copy each template, build, test, deploy and verify it on a local chain.
+test-chain: test-chain-foundry test-chain-hardhat test-chain-confirmations ## Everything that needs a local chain.
 
-test-chain-foundry: ## The Foundry half of test-chain, and tests of the local chain itself.
+test-chain-foundry: ## Copy the Foundry template, build, test, deploy and verify it. Also tests the chain itself.
 	@$(call start_smoke,foundry); \
 	$(call foundry_run,,$(smoke_flags)) "tools/smoke/foundry.sh"; \
 	$(call check_smoke,foundry,test/local-chain.chain.test.ts test/foundry-template.chain.test.ts)
 
 # `hardhat verify` refuses 31337, the local chain's usual id.
-test-chain-hardhat: ## The Hardhat half of test-chain.
+test-chain-hardhat: ## Copy the Hardhat template, build, test, deploy and verify it.
 	@$(call start_smoke,hardhat,--chain-id 31338); \
 	$(call node_run,$(smoke_flags) -e SMOKE_CHAIN_ID=31338) tools/smoke/hardhat.sh; \
 	$(call check_smoke,hardhat,test/hardhat-template.chain.test.ts)
+
+# This chain has no network, so that nothing its tests send can leave it. They
+# all change the same chain, so the test files take turns.
+test-chain-confirmations: ## Test the confirmation library against a node.
+	@set -e; trap 'docker stop -t 2 $(PREFIX)-$@-anvil >/dev/null 2>&1' EXIT; \
+	$(call start_chain,$(PREFIX)-$@-anvil,--network none,--no-mining); \
+	$(call node_run,$(smoke_network)) npm run test:chain -- --no-file-parallelism \
+		packages/confirmations/test/*.chain.test.ts
 
 check: deps install lint typecheck test foundry-check hardhat-check test-chain ## Every check of the repository, from a clean install.
 

@@ -122,5 +122,9 @@ and `eth_getTransactionCount`, all of which the public RPC has.
 
 ## Tests
 
-`make test` from the repository root. The tests use a chain in memory
-(`test/mock-chain.ts`) that can reorganise, and need no network.
+From the repository root:
+
+- `make test` runs the unit tests. They use a chain in memory
+  (`test/mock-chain.ts`) that can reorganise, and need no network.
+- `make test-chain-confirmations` runs the tests named `*.chain.test.ts`
+  against a real node, a [local chain](../../tools/local-chain) of their own.
