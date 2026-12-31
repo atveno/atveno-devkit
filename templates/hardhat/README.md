@@ -120,7 +120,7 @@ npx hardhat verify --network atvenoTestnet <address> 0
 - **Precompiles are `0x01` to `0x09`.** A call to a later address, such as
   `0x0a`, succeeds and returns nothing.
 - **`SELFDESTRUCT` still deletes a contract**, as it did on Ethereum before
-  Cancun. Do not build on either behaviour.
+  Cancun. Solidity has deprecated `selfdestruct`; avoid it in new contracts.
 - Contract code is limited to 24,576 bytes, as on Ethereum.
 
 ### Transactions
