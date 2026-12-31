@@ -11,7 +11,8 @@ Atveno differs from Ethereum mainnet in ways that break default tool settings:
   which Atveno rejects.
 - There are no `safe` or `finalized` blocks. The chain can reorganise, so
   count confirmations from `latest`. No official confirmation count exists
-  yet.
+  yet; [this guide](packages/confirmations/docs/choosing-confirmations.md)
+  helps you choose one.
 
 The kit is under development. Packages are private and not published to npm.
 

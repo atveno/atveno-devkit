@@ -46,9 +46,10 @@ switch (result.status) {
 ```
 
 `confirmations` and `timeout` have no default. There is no official number of
-confirmations for Atveno yet, so make yours configurable. The target interval
-between blocks is 10.6 seconds, but proof-of-work blocks come irregularly: 12
-confirmations take about two minutes, and sometimes much longer.
+confirmations for Atveno yet, so make yours configurable.
+[Choosing the number of confirmations](docs/choosing-confirmations.md) explains
+what the number buys, how long it takes and how to arrive at one. For example,
+12 confirmations take about two minutes, and rarely more than five.
 
 | Option | Meaning |
 | --- | --- |
