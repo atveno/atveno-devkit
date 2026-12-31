@@ -46,9 +46,10 @@ switch (result.status) {
 ```
 
 `confirmations` and `timeout` have no default. There is no official number of
-confirmations for Atveno yet, so make yours configurable. The target interval
-between blocks is 10.6 seconds, but proof-of-work blocks come irregularly: 12
-confirmations take about two minutes, and sometimes much longer.
+confirmations for Atveno yet, so make yours configurable.
+[Choosing the number of confirmations](docs/choosing-confirmations.md) explains
+what the number buys, how long it takes and how to arrive at one. For example,
+12 confirmations take about two minutes, and rarely more than five.
 
 | Option | Meaning |
 | --- | --- |
@@ -106,6 +107,8 @@ the last 32 blocks, or as many as `confirmations` if that is more.
   the head it counted from are both on the chain.
 - Several nodes can answer behind one URL. An answer from one that is behind
   does not count as a reorganisation.
+- A poll that asks for a block which has just left the chain is skipped, even
+  if it is the first one.
 
 No number of confirmations rules out a deeper reorganisation later. The result
 describes the chain at the moment of the last poll.
@@ -120,5 +123,10 @@ and `eth_getTransactionCount`, all of which the public RPC has.
 
 ## Tests
 
-`make test` from the repository root. The tests use a chain in memory
-(`test/mock-chain.ts`) that can reorganise, and need no network.
+From the repository root:
+
+- `make test` runs the unit tests. They use a chain in memory
+  (`test/mock-chain.ts`) that can reorganise, and need no network.
+- `make test-chain-confirmations` runs the tests named `*.chain.test.ts`
+  against a real node, a [local chain](../../tools/local-chain) of their own
+  that they reorganise.

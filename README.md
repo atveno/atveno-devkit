@@ -11,7 +11,8 @@ Atveno differs from Ethereum mainnet in ways that break default tool settings:
   which Atveno rejects.
 - There are no `safe` or `finalized` blocks. The chain can reorganise, so
   count confirmations from `latest`. No official confirmation count exists
-  yet.
+  yet; [this guide](packages/confirmations/docs/choosing-confirmations.md)
+  helps you choose one.
 
 The kit is under development. Packages are private and not published to npm.
 
@@ -54,7 +55,7 @@ make check      # every check: what must pass before a commit
 make test       # unit tests only
 make chain      # local London chain on http://127.0.0.1:18546
 make chain-stop # stop it
-make test-chain # copy each template, then build, test, deploy and verify it on a fresh local chain
+make test-chain # on fresh local chains: build, test, deploy and verify a copy of each template, and test the confirmation library
 make hardhat-check # build and test the Hardhat template, and run its deployment script
 make test-live  # opt-in, read-only tests against the public RPC and explorer
 make help       # every target
