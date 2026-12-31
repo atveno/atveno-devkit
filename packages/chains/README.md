@@ -22,7 +22,7 @@ const client = createPublicClient({ chain: atvenoTestnet, transport: http() });
 | `nativeCurrency` | ATV, 18 decimals |
 | `rpcUrls.default.http` | `https://rpc-testnet.atveno.ai` |
 | `contracts.multicall3` | `0xcA11bde05977b3631167028862bE2a173976CA11`, from genesis (block 0) |
-| `blockTime` | 10597 ms, the target interval (viem derives its polling interval from it) |
+| `blockTime` | 10600 ms, the target interval of about 10.6 seconds (viem derives its polling interval from it) |
 | `blockExplorers.default` | `https://scan.atveno.ai`, a Blockscout; its Etherscan-compatible API is `https://scan.atveno.ai/api/`, with the trailing slash |
 
 Test coins come from the faucet at `https://faucet.atveno.ai/`.

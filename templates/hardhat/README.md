@@ -67,10 +67,10 @@ Put the key of an account that holds test coins in `.env`, then:
 npx hardhat run scripts/deploy.ts --network atvenoTestnet
 ```
 
-The target block interval is 10.597 seconds, but proof-of-work blocks arrive
-irregularly. The script prints the transaction's hash before it waits. If it
-stops before it has seen the receipt, look the hash up in the explorer instead
-of deploying a second time.
+The target block interval is about 10.6 seconds, but proof-of-work blocks
+arrive irregularly. The script prints the transaction's hash before it waits. If
+it stops before it has seen the receipt, look the hash up in the explorer
+instead of deploying a second time.
 
 ## Verify a contract
 

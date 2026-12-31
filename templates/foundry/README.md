@@ -68,9 +68,9 @@ forge script script/Deploy.s.sol --rpc-url atveno_testnet
 forge script script/Deploy.s.sol --rpc-url atveno_testnet --broadcast
 ```
 
-The target block interval is 10.597 seconds, but proof-of-work blocks arrive
-irregularly. If forge stops before it has seen the receipt, repeat the command
-with `--resume` instead of deploying a second time.
+The target block interval is about 10.6 seconds, but proof-of-work blocks
+arrive irregularly. If forge stops before it has seen the receipt, repeat the
+command with `--resume` instead of deploying a second time.
 
 ## Verify a contract
 

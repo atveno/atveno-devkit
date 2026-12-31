@@ -34,9 +34,9 @@ official documentation.
 
 ## What waiting costs: time
 
-Blocks come 10.6 seconds apart on average, if the network meets its target, but
-irregularly. This is how long it takes from sending a transaction to its
-confirmations, in minutes and seconds, if the next block includes it:
+Blocks come about 10.6 seconds apart on average, if the network meets its
+target, but irregularly. This is how long it takes from sending a transaction to
+its confirmations, in minutes and seconds, if the next block includes it:
 
 | Confirmations | On average | 1 in 10 takes longer than | 1 in 1000 takes longer than |
 | ---: | ---: | ---: | ---: |
@@ -46,7 +46,7 @@ confirmations, in minutes and seconds, if the next block includes it:
 | 12 | 2:07 | 2:56 | 4:31 |
 | 24 | 4:14 | 5:23 | 7:25 |
 | 48 | 8:29 | 10:05 | 12:46 |
-| 96 | 16:57 | 19:12 | 22:49 |
+| 96 | 16:58 | 19:13 | 22:49 |
 
 The last column is a lower limit for `timeout`. Leave room above it: a full
 block, a low fee or a drop in the hash rate makes the wait longer. A `timeout`
