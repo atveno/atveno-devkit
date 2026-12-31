@@ -165,7 +165,7 @@ export class MockChain {
   /** The next nonce of `address` in the state after a block. */
   #nextNonce(address: Address, at: unknown): number {
     let block = this.#known.get((at as { blockHash: Hash }).blockHash);
-    if (block === undefined) throw new Error("block not found");
+    if (block === undefined) throw blockNotFound();
     let nonce = 0;
     for (; block; block = this.#known.get(block.parentHash)) {
       for (const transaction of block.transactions) {
@@ -196,6 +196,11 @@ export class MockChain {
     );
     return transaction ? formatTransaction(transaction, block) : null;
   }
+}
+
+/** What Atveno's RPC answers for the state at a block that it does not have. */
+export function blockNotFound(): Error {
+  return Object.assign(new Error("block not found"), { code: -32001 });
 }
 
 function formatBlock(

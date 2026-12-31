@@ -109,7 +109,7 @@ export interface NotFoundResult extends ResultBase {
  */
 export interface TimeoutResult extends ResultBase {
   readonly status: "timeout";
-  /** The last known state, or `undefined` if the RPC never answered. */
+  /** The last known state, or `undefined` if no poll succeeded. */
   readonly lastState: TransactionState | undefined;
   /** Why the last poll failed, if it did. */
   readonly lastError: Error | undefined;

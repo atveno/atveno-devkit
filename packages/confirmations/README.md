@@ -106,6 +106,8 @@ the last 32 blocks, or as many as `confirmations` if that is more.
   the head it counted from are both on the chain.
 - Several nodes can answer behind one URL. An answer from one that is behind
   does not count as a reorganisation.
+- A poll that asks for a block which has just left the chain is skipped, even
+  if it is the first one.
 
 No number of confirmations rules out a deeper reorganisation later. The result
 describes the chain at the moment of the last poll.

@@ -17,6 +17,7 @@ import {
   MockChain,
   type MockBlock,
   type MockTransaction,
+  blockNotFound,
   formatReceipt,
   newTransaction,
 } from "./mock-chain.ts";
@@ -369,6 +370,24 @@ describe("a failing RPC", () => {
     chain.intercept = fail;
     const { result } = await startWaiting();
     await expect(result).rejects.toThrow("service unavailable");
+  });
+
+  it("goes on if the head is gone before the first poll ends", async () => {
+    chain.intercept = (method) => {
+      if (method !== "eth_getTransactionCount") return undefined;
+      chain.intercept = undefined;
+      chain.removeBlocks(1);
+      chain.mine(transaction);
+      throw blockNotFound();
+    };
+    const { result, states } = await startWaiting();
+    expect(chain.intercept).toBeUndefined();
+    expect(states).toEqual([]);
+    await nextPoll();
+    expect(states).toMatchObject([{ status: "included", confirmations: 1 }]);
+    chain.mineEmpty(2);
+    await nextPoll();
+    expect(await result).toMatchObject({ status: "confirmed" });
   });
 
   it("goes on after a failure in between", async () => {

@@ -1,4 +1,5 @@
 import type { Client } from "viem";
+import { isMissingBlock } from "./chain-reader.ts";
 import { type WaitForConfirmationsOptions, checkOptions } from "./options.ts";
 import type { ConfirmationResult, TransactionState } from "./results.ts";
 import { TransactionTracker } from "./tracker.ts";
@@ -11,7 +12,8 @@ import { TransactionTracker } from "./tracker.ts";
  * promise rejects only if an option is unusable (`InvalidWaitOptionError`), if
  * `signal` aborts the wait, if `onProgress` throws, or if the RPC fails at the
  * very first poll. A poll that fails later is skipped: the next one asks again,
- * until `timeout`.
+ * until `timeout`. So is a poll, the first one included, that asks for a block
+ * which has just left the chain.
  */
 export async function waitForConfirmations(
   client: Client,
@@ -31,7 +33,13 @@ export async function waitForConfirmations(
     for (;;) {
       const poll = await Promise.race([interruption.promise, attempt(tracker)]);
       if (poll === INTERRUPTED) break;
-      if (poll.error !== undefined && !answered) throw poll.error;
+      if (
+        poll.error !== undefined &&
+        !answered &&
+        !isMissingBlock(poll.error)
+      ) {
+        throw poll.error;
+      }
       answered = true;
       lastError = poll.error;
 

@@ -42,6 +42,24 @@ export async function findTransaction(
   }
 }
 
+// "Resource not found": what Atveno's RPC answers if it is asked for the state
+// at a block that it does not have.
+const RESOURCE_NOT_FOUND = -32001;
+
+/**
+ * Whether a read failed only because the node does not have the block. That
+ * happens when a reorganisation takes the block out between two requests, or
+ * when another node behind the same URL has not seen it yet.
+ */
+export function isMissingBlock(error: Error): boolean {
+  // The second one comes from the client, maybe from another copy of viem, so
+  // its class says nothing.
+  return (
+    error instanceof BlockNotFoundError ||
+    ("code" in error && error.code === RESOURCE_NOT_FOUND)
+  );
+}
+
 /** Whether the chain has this very block at the block's height. */
 export async function isOnChain(
   client: Client,

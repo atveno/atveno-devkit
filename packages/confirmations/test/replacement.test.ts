@@ -262,6 +262,22 @@ describe("a transaction that the node has forgotten", () => {
     });
   });
 
+  it("is searched for again if a block is gone during the search", async () => {
+    chain.mine(faster);
+    chain.mineEmpty(2);
+    chain.intercept = (method) => {
+      if (method !== "eth_getBlockByHash") return undefined;
+      chain.intercept = undefined;
+      return { answer: null };
+    };
+    const { result } = await startWaiting({ transaction });
+    expect(await peek(result)).toBe("waiting");
+    await nextPoll();
+    expect(await result).toMatchObject({
+      replacement: { transaction: { hash: faster.hash }, confirmations: 3 },
+    });
+  });
+
   it("is not taken for its own replacement", async () => {
     chain.mine(transaction);
     chain.mineEmpty(5);
