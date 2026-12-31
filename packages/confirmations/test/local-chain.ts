@@ -1,8 +1,9 @@
-// The chain that `make test-chain-confirmations` starts: anvil, which mines
-// only when a test tells it to.
+// The chain that `make test-chain-confirmations` starts: anvil, which mines and
+// reorganises only when a test tells it to.
 
 import {
   type Address,
+  type Client,
   type Hash,
   type Hex,
   createTestClient,
@@ -30,6 +31,16 @@ type OtherAnvilMethods = [
   {
     Method: "anvil_dropAllTransactions";
     Parameters?: undefined;
+    ReturnType: null;
+  },
+  {
+    Method: "anvil_reorg";
+    Parameters: [depth: number, transactions: [raw: Hex, block: number][]];
+    ReturnType: null;
+  },
+  {
+    Method: "anvil_rollback";
+    Parameters: [depth: number];
     ReturnType: null;
   },
 ];
@@ -112,6 +123,21 @@ export async function mine(blocks = 1): Promise<void> {
   await client.mine({ blocks });
 }
 
+/**
+ * Replaces the last `depth` blocks by as many new ones. The new blocks are
+ * empty except for `transactions`, each with the index of its block, from 0.
+ * Unlike most nodes, anvil forgets the transactions of the blocks it removes.
+ */
+export async function reorganise(
+  depth: number,
+  ...transactions: [SignedTransaction, number][]
+): Promise<void> {
+  await client.request({
+    method: "anvil_reorg",
+    params: [depth, transactions.map(([{ raw }, block]) => [raw, block])],
+  });
+}
+
 /** The latest block, as the package names it. */
 export async function latest() {
   const { number, hash } = await client.getBlock();
@@ -119,16 +145,18 @@ export async function latest() {
 }
 
 /**
- * Starts to wait for 3 confirmations. `reaches` resolves when the last state
- * that was reported has these fields. A poll can fall in the middle of a
- * change to the chain, so tests do not rely on the exact list of states.
+ * Starts to wait for 3 confirmations, and returns when a first state has been
+ * reported. `reaches` resolves when the last one has these fields. A poll can
+ * fall in the middle of a change to the chain, so tests do not rely on the
+ * exact list of states.
  */
 export async function startWaitingFor(
   hash: Hash,
   options: Partial<WaitForConfirmationsOptions> = {},
+  waitingClient: Client = client,
 ) {
   const states: TransactionState[] = [];
-  const result = waitForConfirmations(client, {
+  const result = waitForConfirmations(waitingClient, {
     hash,
     confirmations: 3,
     timeout: 20_000,
@@ -138,13 +166,14 @@ export async function startWaitingFor(
   });
   // A test that fails earlier does not look at it.
   result.catch(() => undefined);
+  const eventually = (check: () => void) =>
+    vi.waitFor(check, { timeout: 10_000, interval: 10 });
+  await eventually(() => {
+    expect(states).not.toHaveLength(0);
+  });
   const reaches = (state: Partial<TransactionState>) =>
-    vi.waitFor(
-      () => {
-        expect(states.at(-1)).toMatchObject(state);
-      },
-      { timeout: 10_000, interval: 10 },
-    );
-  await reaches({});
+    eventually(() => {
+      expect(states.at(-1)).toMatchObject(state);
+    });
   return { result, reaches };
 }

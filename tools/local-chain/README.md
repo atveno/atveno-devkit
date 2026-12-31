@@ -16,5 +16,8 @@ Differences from the real chain:
   salts with cross-chain redeploy protection therefore give other addresses.
 - Anvil mines a block per transaction; there is no proof of work and no
   reorganisation unless a test asks for one.
+- A reorganisation (`anvil_reorg`, `anvil_rollback`) makes anvil forget the
+  removed blocks and their transactions. Most nodes keep such blocks for a
+  while and put the transactions back into their pool.
 - Anvil answers the `safe` and `finalized` block tags and has `anvil_*`,
   `debug_*` and signing methods. Atveno's public RPC does not.
