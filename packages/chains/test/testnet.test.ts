@@ -49,7 +49,7 @@ describe("atvenoTestnet", () => {
   });
 
   it("sets the target block interval", () => {
-    expect(atvenoTestnet.blockTime).toBe(10_597);
+    expect(atvenoTestnet.blockTime).toBe(10_600);
   });
 
   it("has the public block explorer", () => {

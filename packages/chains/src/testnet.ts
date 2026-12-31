@@ -18,8 +18,8 @@ export const ATVENO_TESTNET_EXPLORER_URL = "https://scan.atveno.ai";
  */
 export const ATVENO_TESTNET_EXPLORER_API_URL = `${ATVENO_TESTNET_EXPLORER_URL}/api/`;
 
-/** Target block interval of the test network, in milliseconds. */
-export const ATVENO_TESTNET_BLOCK_TIME_MS = 10_597;
+/** Target block interval of the test network: about 10.6 seconds. */
+export const ATVENO_TESTNET_BLOCK_TIME_MS = 10_600;
 
 /** A block explorer for {@link createAtvenoTestnet}. */
 export interface BlockExplorerOption {
